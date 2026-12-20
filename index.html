@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-html-theme="soft">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- HTML_THEME_CSS_START -->
+<style data-html-theme-kit>
+/* Shared page chrome; business/legend colors must keep their semantic meaning. */
+:root, :root[data-html-theme="standard"] {
+  color-scheme: light;
+  --html-theme-bg: #f5f7fa;
+  --html-theme-surface: #ffffff;
+  --html-theme-surface-alt: #eef3f9;
+  --html-theme-text: #1e293b;
+  --html-theme-muted: #596b82;
+  --html-theme-border: #d7e0eb;
+  --html-theme-accent: #1967d2;
+  --html-theme-on-accent: #ffffff;
+}
+:root[data-html-theme="soft"] {
+  color-scheme: light;
+  --html-theme-bg: #f1f3f5;
+  --html-theme-surface: #ffffff;
+  --html-theme-surface-alt: #edf1f5;
+  --html-theme-text: #243044;
+  --html-theme-muted: #667386;
+  --html-theme-border: #d7dee7;
+  --html-theme-accent: #1967d2;
+  --html-theme-on-accent: #ffffff;
+}
+:root[data-html-theme="dark"] {
+  color-scheme: dark;
+  --html-theme-bg: #111a26;
+  --html-theme-surface: #1b2839;
+  --html-theme-surface-alt: #26374b;
+  --html-theme-text: #e8eef6;
+  --html-theme-muted: #b1c1d5;
+  --html-theme-border: #42546b;
+  --html-theme-accent: #94bdff;
+  --html-theme-on-accent: #112849;
+}
+.html-theme-controls {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px;
+  flex: 0 0 auto; padding: 3px; border: 1px solid var(--html-theme-border);
+  border-radius: 9px; background: var(--html-theme-surface);
+  color: var(--html-theme-text); vertical-align: middle;
+}
+.html-theme-controls[hidden] { display: none !important; }
+.html-theme-controls button[data-html-theme-choice] {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 30px; padding: 4px 8px; margin: 0; border: 1px solid transparent;
+  border-radius: 6px; background: transparent; color: var(--html-theme-muted);
+  font: 500 12px/1.25 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  cursor: pointer; white-space: nowrap; box-shadow: none;
+}
+.html-theme-controls button[data-html-theme-choice]:hover {
+  background: var(--html-theme-surface-alt); color: var(--html-theme-text);
+}
+.html-theme-controls button[data-html-theme-choice][aria-pressed="true"] {
+  background: var(--html-theme-surface-alt); color: var(--html-theme-accent);
+  border-color: var(--html-theme-border); font-weight: 700;
+}
+.html-theme-controls button[data-html-theme-choice]:focus-visible {
+  outline: 2px solid var(--html-theme-accent); outline-offset: 2px;
+}
+.html-theme-swatch { width: 9px; height: 9px; border: 1px solid #8796a8; border-radius: 50%; }
+[data-html-theme-choice="standard"] .html-theme-swatch { background: #fff; }
+[data-html-theme-choice="soft"] .html-theme-swatch { background: #d1d6dc; }
+[data-html-theme-choice="dark"] .html-theme-swatch { background: #24364c; }
+.html-theme-controls [data-html-theme-status] { max-width: 230px; font-size: 12px; }
+.html-theme-controls [data-html-theme-status]:empty { display: none; }
+@media (pointer: coarse) {
+  .html-theme-controls button[data-html-theme-choice] { min-height: 40px; }
+}
+@media print { .html-theme-controls { display: none; } }
+</style>
+<!-- HTML_THEME_CSS_END -->
+<!-- HTML_THEME_JS_START -->
+<script data-html-theme-kit>
+/* Inline before page scripts. No storage, SDK loading, or map reconstruction. */
+(function (global) {
+  'use strict';
+  if (global.HTMLTheme) return;
+  var styles = {standard: 'amap://styles/normal', soft: 'amap://styles/whitesmoke', dark: 'amap://styles/dark'};
+  var maps = new Set();
+  var current = 'soft';
+  var failure = '';
+  var doc = global.document;
+
+  function syncControls() {
+    doc.documentElement.setAttribute('data-html-theme', current);
+    doc.querySelectorAll('[data-html-theme-choice]').forEach(function (button) {
+      button.setAttribute('aria-pressed', String(button.getAttribute('data-html-theme-choice') === current));
+    });
+    doc.querySelectorAll('[data-html-theme-status]').forEach(function (status) { status.textContent = failure; });
+  }
+
+  function styleMap(map) {
+    try { map.setMapStyle(styles[current]); }
+    catch (_) { failure = '底图主题切换失败，请重试；业务数据已保留。'; }
+  }
+
+  function setTheme(theme) {
+    if (!Object.prototype.hasOwnProperty.call(styles, theme)) return false;
+    current = theme;
+    failure = '';
+    maps.forEach(styleMap);
+    syncControls();
+    doc.dispatchEvent(new CustomEvent('htmlthemechange', {detail: {theme: current, mapStyle: styles[current]}}));
+    return !failure;
+  }
+
+  global.HTMLTheme = Object.freeze({
+    setTheme: setTheme,
+    mountMapControls: function (host) {
+      var source = doc.querySelector('[data-map-theme-controls]');
+      if (!source) return function () {};
+      var controls = source.cloneNode(true);
+      controls.removeAttribute('data-map-theme-controls');
+      controls.setAttribute('data-map-tools-theme', '');
+      controls.hidden = false;
+      host.appendChild(controls);
+      syncControls();
+      return function () { controls.remove(); };
+    },
+    bindMap: function (map) {
+      if (!map || typeof map.setMapStyle !== 'function') throw new TypeError('HTMLTheme.bindMap requires a map instance');
+      maps.add(map);
+      styleMap(map);
+      syncControls();
+      return function () { maps.delete(map); };
+    },
+    unbindMap: function (map) { maps.delete(map); }
+  });
+  // Always start in soft, including sandboxed iframe/file previews without storage.
+  syncControls();
+  doc.addEventListener('click', function (event) {
+    var button = event.target.closest && event.target.closest('button[data-html-theme-choice]');
+    if (button && button.closest('[data-html-theme-controls]')) setTheme(button.getAttribute('data-html-theme-choice'));
+  }, true); // Capture before MapTools stops clicks from reaching the map.
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', syncControls, {once: true});
+})(window);
+</script>
+<!-- HTML_THEME_JS_END -->
+<title>社科大良乡校区空间布局工作台</title>
+<!-- HTML_THEME_CONTROLS_START -->
+<div class="html-theme-controls" data-html-theme-controls hidden data-map-theme-controls role="group" aria-label="页面主题">
+  <button type="button" data-html-theme-choice="soft" aria-pressed="true"><span class="html-theme-swatch" aria-hidden="true"></span>浅灰</button>
+  <button type="button" data-html-theme-choice="standard" aria-pressed="false"><span class="html-theme-swatch" aria-hidden="true"></span>标准</button>
+  <button type="button" data-html-theme-choice="dark" aria-pressed="false"><span class="html-theme-swatch" aria-hidden="true"></span>深色</button>
+  <span data-html-theme-status role="status" aria-live="polite"></span>
+</div>
+<!-- HTML_THEME_CONTROLS_END -->
+<!-- AMAP_MAP_TOOLS_START -->
+<style data-map-tools-kit>
+/* Map camera/measurement controls only. Business panels keep their own owner. */
+.amap-map-tools {
+  --map-tools-size: 36px;
+  position: absolute; top: 12px; left: 12px; z-index: 210;
+  width: var(--map-tools-size); font: 12px/1.5 system-ui, sans-serif;
+  color: var(--html-theme-text, #1e293b);
+}
+.amap-map-tools button {
+  box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+  width: var(--map-tools-size); height: var(--map-tools-size); min-height: 0;
+  margin: 0; padding: 0; border: 1px solid var(--html-theme-border, #d7e0eb);
+  border-radius: 9px; background: var(--html-theme-surface, #fff);
+  color: inherit; cursor: pointer; font: 600 12px/1 system-ui, sans-serif;
+  box-shadow: 0 2px 8px #15294018; touch-action: manipulation;
+}
+.amap-map-tools button:hover { background: var(--html-theme-surface-alt, #eef3f9); }
+.amap-map-tools .amap-map-tools-toggle { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.amap-map-tools[data-dragging] .amap-map-tools-toggle { cursor: grabbing; }
+.amap-map-tools button:focus-visible { outline: 2px solid var(--html-theme-accent, #1967d2); outline-offset: 2px; }
+.amap-map-tools button[aria-pressed="true"], .amap-map-tools-toggle[aria-expanded="true"] {
+  color: var(--html-theme-accent, #1967d2); background: var(--html-theme-surface-alt, #eef3f9);
+}
+.amap-map-tools button:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
+.amap-map-tools svg { width: 19px; height: 19px; pointer-events: none; flex-shrink: 0; }
+.amap-map-tools-panel {
+  box-sizing: border-box;
+  display: grid; grid-template-columns: repeat(2, var(--map-tools-size)); gap: 4px;
+  overflow-y: auto; overscroll-behavior: contain;
+  width: max-content; padding: 5px; margin-top: 6px; border-radius: 12px;
+  background: var(--html-theme-surface, #fff); border: 1px solid var(--html-theme-border, #d7e0eb);
+  box-shadow: 0 4px 18px #15294020;
+}
+.amap-map-tools-panel button { box-shadow: none; border-color: transparent; }
+.amap-map-tools [data-map-tools-theme] {
+  grid-column: 1 / -1; display: grid; gap: 2px; min-width: 0;
+  margin-top: 3px; padding: 5px 0 0; border: 0;
+  border-top: 1px solid var(--html-theme-border, #d7e0eb); border-radius: 0;
+}
+.amap-map-tools [data-map-tools-theme]::before {
+  content: '底图'; padding: 0 5px 2px; font-size: 10px;
+  line-height: 1.4; color: var(--html-theme-muted, #667386);
+}
+.amap-map-tools [data-map-tools-theme] button[data-html-theme-choice] {
+  width: 100%; height: 28px; min-height: 28px; padding: 0 7px;
+  justify-content: flex-start; gap: 6px; border-radius: 6px; font-size: 11px;
+}
+.amap-map-tools [data-map-tools-theme] .html-theme-swatch { width: 8px; height: 8px; flex-shrink: 0; }
+.amap-map-tools [data-map-tools-theme] [data-html-theme-status] { max-width: 76px; overflow-wrap: anywhere; font-size: 10px; }
+.amap-map-tools [hidden] { display: none !important; }
+.amap-map-tools-status {
+  box-sizing: border-box; margin-top: 6px; width: 190px; max-width: calc(100vw - 32px);
+  padding: 7px 9px; border-radius: 8px; background: var(--html-theme-surface, #fff);
+  border: 1px solid var(--html-theme-border, #d7e0eb); box-shadow: 0 2px 8px #15294018;
+}
+.amap-map-tools-status:empty { display: none; }
+@media (pointer: coarse) {
+  .amap-map-tools { --map-tools-size: 44px; }
+  .amap-map-tools [data-map-tools-theme] button[data-html-theme-choice] { height: 40px; }
+}
+@media print { .amap-map-tools { display: none; } }
+</style>
+<script data-map-tools-kit>
+/* Shared AMap JSAPI 2.0 controls; no business data, layer rebuilds, or location requests. */
+(function (global) {
+  'use strict';
+  const bindings = new WeakMap();
+  let serial = 0;
+  const icons = {
+    tools: '<path d="m4 6 8-3 8 3v12l-8 3-8-3Z M12 3v18 M4 10l8 3 8-3"/>',
+    north: '<path d="m12 3 6 17-6-4-6 4Z"/><path d="M12 3v13" stroke="#e35353"/>',
+    plus: '<path d="M12 5v14 M5 12h14"/>',
+    minus: '<path d="M5 12h14"/>',
+    ruler: '<path d="m3 15 12-12 6 6-12 12Z M12 6l3 3 M9 9l2 2 M6 12l3 3"/>',
+    clear: '<path d="M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 10v7 M14 10v7"/>',
+    home: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5 M12 17v5 M2 12h5 M17 12h5"/>',
+    full: '<path d="M9 4H4v5 M15 4h5v5 M4 15v5h5 M20 15v5h-5"/>'
+  };
+  function bind(map, options) {
+    if (bindings.has(map)) return bindings.get(map);
+    options = options || {};
+    const container = map.getContainer();
+    const doc = container.ownerDocument;
+    const fullscreenTarget = options.fullscreenTarget || container.closest('[data-map-workspace]') || container;
+    const root = doc.createElement('div');
+    root.className = 'amap-map-tools'; root.setAttribute('data-map-tools', '');
+    const panel = doc.createElement('div');
+    panel.className = 'amap-map-tools-panel'; panel.id = 'amap-map-tools-' + (++serial);
+    panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', '地图操作'); panel.hidden = true;
+    const status = doc.createElement('div');
+    status.className = 'amap-map-tools-status'; status.setAttribute('role', 'status'); status.hidden = true;
+    let disposed = false, expanded = false, measuring = false, loading = false, ruler = null;
+    let token = 0, timer = null, finishTimer = null, hasMeasurement = false;
+    let drag = null, suppressClick = false;
+    const domListeners = [], mapListeners = [];
+    let unmountTheme = () => {};
+    const center = map.getCenter();
+    const initial = {center: [center.lng, center.lat], zoom: map.getZoom(), pitch: map.getPitch(), rotation: map.getRotation()};
+    const sdk = options.AMap || global.AMap;
+    function listen(target, event, handler, capture = false) {
+      target.addEventListener(event, handler, capture); domListeners.push([target, event, handler, capture]);
+    }
+    function fitPosition(left = root.offsetLeft, top = root.offsetTop) {
+      if (disposed || !container.clientWidth || !container.clientHeight) return;
+      panel.style.maxHeight = Math.max(36, container.clientHeight - toggle.offsetHeight -
+        (status.hidden ? 0 : status.offsetHeight + 6) - 22) + 'px';
+      const width = Math.max(toggle.offsetWidth, panel.hidden ? 0 : panel.offsetWidth, status.hidden ? 0 : status.offsetWidth);
+      const height = root.offsetHeight;
+      const maxLeft = Math.max(0, container.clientWidth - width - 8);
+      const maxTop = Math.max(0, container.clientHeight - height - 8);
+      root.style.left = Math.min(maxLeft, Math.max(Math.min(8, maxLeft), left)) + 'px';
+      root.style.top = Math.min(maxTop, Math.max(Math.min(8, maxTop), top)) + 'px';
+      root.style.right = 'auto'; root.style.bottom = 'auto';
+    }
+    function tell(message) { status.textContent = message; status.hidden = !expanded || !message; fitPosition(); }
+    function button(action, label, icon, handler) {
+      const b = doc.createElement('button'); b.type = 'button'; b.title = label;
+      b.setAttribute('aria-label', label); b.setAttribute('data-map-tool', action);
+      if (icon) b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[icon] + '</svg>';
+      else b.textContent = '3D';
+      listen(b, 'click', handler); return b;
+    }
+    function stopMeasure(clear) {
+      ++token; clearTimeout(timer); clearTimeout(finishTimer); loading = false; measuring = false;
+      if (ruler) ruler.turnOff(!!clear);
+      if (clear) hasMeasurement = false;
+      sync();
+    }
+    function setExpanded(value) {
+      expanded = value; panel.hidden = !value; toggle.setAttribute('aria-expanded', String(value));
+      toggle.setAttribute('aria-label', value ? '收起地图工具' : '展开地图工具');
+      toggle.title = (value ? '收起地图工具' : '展开地图工具') + '（拖动可换位置）';
+      if (!value) { stopMeasure(false); tell(''); }
+      else status.hidden = !status.textContent;
+      fitPosition();
+    }
+    const toggle = button('toggle', '展开地图工具', 'tools', event => {
+      if (suppressClick && event.detail !== 0) { suppressClick = false; event.preventDefault(); return; }
+      suppressClick = false; setExpanded(!expanded);
+    });
+    toggle.title = '展开地图工具（拖动可换位置）';
+    toggle.className = 'amap-map-tools-toggle'; toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-controls', panel.id);
+    const north = button('north', '指南针 · 恢复正北', 'north', () => map.setRotation(0));
+    const mode = button('pitch', '切换为 3D 视图', null, () => { map.setPitch(map.getPitch() > 0 ? 0 : (options.pitch || 45)); sync(); });
+    const plus = button('zoom-in', '放大地图', 'plus', () => map.zoomIn());
+    const minus = button('zoom-out', '缩小地图', 'minus', () => map.zoomOut());
+    const measure = button('measure', '测距', 'ruler', () => {
+      if (loading || measuring) { stopMeasure(false); tell('已退出测距，已完成的测距线保留。'); return; }
+      loading = true; sync(); tell('正在加载测距工具…');
+      const current = ++token;
+      function fail() {
+        if (disposed || current !== token) return;
+        stopMeasure(false); tell('测距工具暂不可用，请稍后重试。');
+      }
+      timer = setTimeout(fail, 12000);
+      try {
+        map.plugin(['AMap.RangingTool'], () => {
+          if (disposed || current !== token) return;
+          clearTimeout(timer);
+          try {
+            if (!ruler) { ruler = new sdk.RangingTool(map); ruler.on('end', measurementEnd); }
+            loading = false; measuring = true; hasMeasurement = true;
+            ruler.turnOn(); sync(); tell('点选测距，双击结束；Esc 退出。测量为折线距离。');
+          } catch (_) { fail(); }
+        });
+      } catch (_) { fail(); }
+    });
+    function measurementEnd() {
+      // Let the final map click finish before business click handlers become active again.
+      finishTimer = setTimeout(() => {
+        if (disposed) return;
+        stopMeasure(false); tell('测距完成。可再次测距，或清除测距线。');
+      }, 0);
+    }
+    const clear = button('clear-measure', '清除测距线', 'clear', () => { stopMeasure(true); tell('已清除测距线。'); });
+    const home = button('home', '回到初始视图', 'home', () => {
+      map.setZoomAndCenter(initial.zoom, initial.center); map.setRotation(initial.rotation); map.setPitch(initial.pitch); sync();
+    });
+    const full = button('fullscreen', '全屏地图', 'full', () => {
+      try {
+        const request = doc.fullscreenElement === fullscreenTarget ? doc.exitFullscreen() : fullscreenTarget.requestFullscreen();
+        Promise.resolve(request).catch(() => { if (!disposed) tell('当前窗口无法全屏，请在独立页面中打开。'); });
+      } catch (_) { tell('当前窗口无法全屏，请在独立页面中打开。'); }
+    });
+    full.disabled = !fullscreenTarget.requestFullscreen || doc.fullscreenEnabled === false;
+    if (full.disabled) { full.title = '当前窗口不支持全屏'; full.setAttribute('aria-label', full.title); }
+    function sync() {
+      if (disposed) return;
+      const rotation = map.getRotation();
+      north.firstElementChild.style.transform = 'rotate(' + (-rotation) + 'deg)';
+      north.title = '指南针 · 当前旋转 ' + Math.round(rotation) + '°，点击恢复正北';
+      const flat = map.getPitch() === 0;
+      mode.textContent = flat ? '3D' : '2D'; mode.title = flat ? '切换为 3D 视图' : '切换为 2D 视图';
+      mode.setAttribute('aria-label', mode.title); mode.disabled = options.viewMode === '2D';
+      if (mode.disabled) { mode.title = '此地图仅支持 2D 视图'; mode.setAttribute('aria-label', mode.title); }
+      const range = map.getZooms(), zoom = map.getZoom();
+      plus.disabled = zoom >= range[1]; minus.disabled = zoom <= range[0];
+      measure.setAttribute('aria-pressed', String(measuring || loading));
+      measure.title = loading ? '取消加载测距工具' : measuring ? '退出测距' : '测距';
+      measure.setAttribute('aria-label', measure.title); clear.disabled = !hasMeasurement;
+      full.setAttribute('aria-pressed', String(doc.fullscreenElement === fullscreenTarget));
+      if (!full.disabled) { full.title = doc.fullscreenElement === fullscreenTarget ? '退出全屏' : '全屏地图'; full.setAttribute('aria-label', full.title); }
+    }
+    panel.append(north, mode, plus, minus, measure, clear, home, full); root.append(toggle, panel, status);
+    if (global.HTMLTheme && global.HTMLTheme.mountMapControls) {
+      unmountTheme = global.HTMLTheme.mountMapControls(panel);
+    }
+    listen(toggle, 'pointerdown', event => {
+      if (drag || event.button !== 0 || event.isPrimary === false) return;
+      suppressClick = false;
+      const bounds = container.getBoundingClientRect();
+      drag = {id:event.pointerId, x:event.clientX, y:event.clientY, left:root.offsetLeft, top:root.offsetTop,
+        scaleX:bounds.width / container.clientWidth || 1, scaleY:bounds.height / container.clientHeight || 1, moved:false};
+      if (toggle.setPointerCapture) toggle.setPointerCapture(event.pointerId);
+    });
+    listen(doc, 'pointermove', event => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+      drag.moved = true; root.setAttribute('data-dragging', 'true');
+      event.preventDefault(); event.stopPropagation();
+      fitPosition(drag.left + dx / drag.scaleX, drag.top + dy / drag.scaleY);
+    }, true);
+    function endDrag(event) {
+      if (!drag || event.pointerId !== drag.id) return;
+      const previous = drag; drag = null;
+      suppressClick = previous.moved; root.removeAttribute('data-dragging');
+      if (previous.moved) { event.preventDefault(); event.stopPropagation(); }
+      if (toggle.hasPointerCapture && toggle.hasPointerCapture(previous.id)) toggle.releasePointerCapture(previous.id);
+    }
+    listen(doc, 'pointerup', endDrag, true);
+    listen(doc, 'pointercancel', endDrag, true);
+    listen(toggle, 'lostpointercapture', endDrag);
+    ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'dblclick', 'wheel', 'contextmenu']
+      .forEach(event => listen(root, event, e => e.stopPropagation()));
+    listen(doc, 'pointerdown', e => { if (expanded && !measuring && !loading && !root.contains(e.target)) setExpanded(false); });
+    listen(root, 'keydown', e => {
+      if (e.key !== 'Escape') e.stopPropagation();
+    });
+    listen(doc, 'keydown', e => {
+      if (e.key === 'Escape' && expanded) { e.preventDefault(); setExpanded(false); tell('已退出测距。'); toggle.focus(); }
+    });
+    listen(doc, 'fullscreenchange', () => { sync(); map.resize(); fitPosition(); });
+    if (global.addEventListener) listen(global, 'resize', () => fitPosition());
+    ['zoomchange', 'rotatechange', 'pitchchange'].forEach(event => { map.on(event, sync); mapListeners.push([event, sync]); });
+    container.appendChild(root); sync(); fitPosition();
+    const resizeObserver = global.ResizeObserver ? new global.ResizeObserver(() => fitPosition()) : null;
+    if (resizeObserver) resizeObserver.observe(container);
+    const api = {
+      isMeasuring: () => measuring || loading,
+      destroy: () => {
+        if (disposed) return;
+        stopMeasure(true); disposed = true;
+        if (drag && toggle.hasPointerCapture && toggle.hasPointerCapture(drag.id)) toggle.releasePointerCapture(drag.id);
+        drag = null;
+        if (resizeObserver) resizeObserver.disconnect();
+        if (ruler) ruler.off('end', measurementEnd);
+        domListeners.forEach(([target, event, handler, capture]) => target.removeEventListener(event, handler, capture));
+        mapListeners.forEach(([event, handler]) => map.off(event, handler));
+        unmountTheme(); root.remove(); bindings.delete(map);
+      }
+    };
+    bindings.set(map, api); return api;
+  }
+  global.MapTools = {
+    bind,
+    unbind: map => { const binding = bindings.get(map); if (binding) binding.destroy(); },
+    isMeasuring: map => { const binding = bindings.get(map); return !!binding && binding.isMeasuring(); }
+  };
+})(window);
+</script>
+<!-- AMAP_MAP_TOOLS_END -->
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--html-theme-bg); color: var(--html-theme-text);
+         font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; font-size: 14px; }
+  #app { display: flex; flex-direction: column; height: 100dvh; min-height: 100dvh; }
+  header { display: flex; align-items: center; gap: 12px; padding: 8px 14px;
+           background: var(--html-theme-surface); border-bottom: 1px solid var(--html-theme-border); flex: none; }
+  header h1 { font-size: 16px; margin: 0; white-space: nowrap; }
+  header .scope { color: var(--html-theme-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header .spacer { flex: 1; }
+  .btn { background: var(--html-theme-surface-alt); color: var(--html-theme-text);
+         border: 1px solid var(--html-theme-border); border-radius: 6px; padding: 5px 10px;
+         cursor: pointer; font-size: 13px; }
+  .btn:hover { border-color: var(--html-theme-accent); }
+  .btn.accent { background: var(--html-theme-accent); color: var(--html-theme-on-accent); border-color: var(--html-theme-accent); }
+  main[data-map-workspace] { position: relative; flex: 1; min-height: 0; display: flex; }
+  #map { flex: 1; min-width: 0; height: 100%; }
+  #load-mask { position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column;
+               align-items: center; justify-content: center; gap: 12px;
+               background: var(--html-theme-bg); color: var(--html-theme-text); padding: 20px; text-align: center; }
+  #summary-toggle { position: absolute; top: 10px; right: 10px; z-index: 30; }
+  aside#map-summary { position: absolute; top: 48px; right: 10px; bottom: 12px; width: 320px; z-index: 25;
+       background: var(--html-theme-surface); border: 1px solid var(--html-theme-border); border-radius: 10px;
+       overflow-y: auto; padding: 12px; box-sizing: border-box; }
+  aside#map-summary[hidden] { display: none; }
+  aside section { margin-bottom: 14px; }
+  aside h2 { font-size: 13px; margin: 0 0 8px; color: var(--html-theme-muted);
+             text-transform: none; letter-spacing: .04em; }
+  .layer-row { display: flex; align-items: center; gap: 8px; padding: 5px 2px; }
+  .layer-row label { flex: 1; cursor: pointer; display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .layer-row .cnt { color: var(--html-theme-muted); font-size: 12px; white-space: nowrap; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; border: 1px solid rgba(0,0,0,.15); }
+  .swatch.dot { border-radius: 50%; }
+  .filter-row { display: flex; align-items: center; gap: 8px; padding: 6px 2px; }
+  .hint { color: var(--html-theme-muted); font-size: 12px; line-height: 1.6; }
+  .result-item { border: 1px solid var(--html-theme-border); border-radius: 8px; padding: 8px 10px;
+                 margin-bottom: 8px; cursor: pointer; background: var(--html-theme-surface-alt); }
+  .result-item:hover { border-color: var(--html-theme-accent); }
+  .result-item b { display: block; margin-bottom: 3px; }
+  .result-item .sub { color: var(--html-theme-muted); font-size: 12px; line-height: 1.5; }
+  .kv { display: flex; justify-content: space-between; padding: 3px 0; font-size: 13px; }
+  .kv .v { font-variant-numeric: tabular-nums; }
+  #detail { position: absolute; left: 10px; bottom: 12px; z-index: 28; width: min(360px, calc(100% - 20px));
+            background: var(--html-theme-surface); border: 1px solid var(--html-theme-border);
+            border-radius: 10px; padding: 12px; box-sizing: border-box; }
+  #detail[hidden] { display: none; }
+  #detail h3 { margin: 0 24px 6px 0; font-size: 14px; }
+  #detail .tag { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 10px;
+                 background: var(--html-theme-surface-alt); border: 1px solid var(--html-theme-border);
+                 color: var(--html-theme-muted); margin-bottom: 6px; }
+  #detail p { margin: 0; font-size: 12.5px; line-height: 1.65; color: var(--html-theme-text); }
+  #detail-close { position: absolute; top: 8px; right: 8px; padding: 2px 8px; }
+  #status-bar { position: absolute; left: 10px; top: 10px; z-index: 20; max-width: min(520px, 60%);
+                background: var(--html-theme-surface); border: 1px solid var(--html-theme-border);
+                border-radius: 8px; padding: 4px 10px; font-size: 12px; color: var(--html-theme-muted); }
+  .mk { display: flex; align-items: center; gap: 4px; transform: translate(-50%, -50%); white-space: nowrap; }
+  .mk .pin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff;
+             box-shadow: 0 1px 4px rgba(0,0,0,.4); flex: none; }
+  .mk .lbl { background: rgba(255,255,255,.92); color: #1c2430; border: 1px solid rgba(0,0,0,.12);
+             border-radius: 4px; padding: 1px 5px; font-size: 11px; line-height: 1.4; }
+  .mk.sch .lbl { border-style: dashed; background: rgba(255,251,235,.94); }
+  .mk.station .lbl { background: #1d4ed8; color: #fff; border-color: #1d4ed8; font-weight: 600; }
+  .plabel { transform: translate(-50%, -50%); background: rgba(255,251,235,.92); color: #7a5b00;
+            border: 1px dashed #c9a227; border-radius: 4px; padding: 1px 5px; font-size: 11px; white-space: nowrap; }
+  @media (max-width: 760px) {
+    aside#map-summary { left: 10px; width: auto; top: auto; bottom: 10px; max-height: 46%; }
+    #detail { bottom: auto; top: 44px; }
+    header h1 { font-size: 14px; }
+    header .scope { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>社科大良乡校区 · 空间布局工作台</h1>
+    <span class="scope">北京市房山区良乡高教园区 · 校区AOI约32.4万㎡ · 实测POI与示意要素分层标注</span>
+    <span class="spacer"></span>
+    <button type="button" class="btn" id="reset-all">重置视图与筛选</button>
+  </header>
+  <main data-map-workspace>
+    <div id="map" data-map-primary></div>
+    <div id="status-bar" aria-live="polite">正在初始化…</div>
+    <div id="load-mask"><div id="load-status">正在加载地图与业务数据…</div></div>
+    <button type="button" class="btn" id="summary-toggle" data-map-summary-toggle
+            aria-controls="map-summary" aria-expanded="true">收起汇总区</button>
+    <aside id="map-summary" data-map-summary data-map-persistent-info>
+      <section data-summary-group="data-layers">
+        <h2>数据图层</h2>
+        <div class="layer-row" data-summary-item data-info-key="layer:campus" data-map-legend>
+          <label><input type="checkbox" id="tg-campus" checked><span class="swatch" style="background:rgba(43,108,176,.18);border-color:#2b6cb0"></span>校区边界（AOI实测）</label>
+          <span class="cnt" id="cnt-campus">–</span>
+        </div>
+        <div class="layer-row" data-summary-item data-info-key="layer:measured" data-map-legend>
+          <label><input type="checkbox" id="tg-measured" checked><span class="swatch dot" style="background:#2b6cb0"></span>实测设施POI</label>
+          <span class="cnt" id="cnt-measured">–</span>
+        </div>
+        <div class="layer-row" data-summary-item data-info-key="layer:dorms" data-map-legend>
+          <label><input type="checkbox" id="tg-dorms" checked><span class="swatch" style="background:rgba(201,162,39,.35);border-color:#c9a227"></span>宿舍组团6幢（总平图校准示意）</label>
+          <span class="cnt" id="cnt-dorms">–</span>
+        </div>
+        <div class="layer-row" data-summary-item data-info-key="layer:planned" data-map-legend>
+          <label><input type="checkbox" id="tg-planned" checked><span class="swatch" style="background:rgba(22,163,74,.18);border-color:#16a34a;border-style:dashed"></span>规划宿舍4幢（绿虚线）</label>
+          <span class="cnt" id="cnt-planned">–</span>
+        </div>
+        <div class="layer-row" data-summary-item data-info-key="layer:other-sch" data-map-legend>
+          <label><input type="checkbox" id="tg-othersch" checked><span class="swatch" style="background:rgba(122,91,0,.25);border-color:#7a5b00"></span>运动区/南综合楼等（示意）</label>
+          <span class="cnt" id="cnt-othersch">–</span>
+        </div>
+        <div class="layer-row" data-summary-item data-info-key="layer:gates" data-map-legend>
+          <label><input type="checkbox" id="tg-gates" checked><span class="swatch dot" style="background:#0a8f4d"></span>校门（北门锚定/东南示意）</label>
+          <span class="cnt" id="cnt-gates">–</span>
+        </div>
+        <div class="layer-row" data-summary-item data-info-key="layer:station" data-map-legend>
+          <label><input type="checkbox" id="tg-station" checked><span class="swatch" style="background:rgba(29,78,216,.55);border-color:#1d4ed8"></span>快递驿站官方POI＋距离圈</label>
+          <span class="cnt" id="cnt-station">–</span>
+        </div>
+        <div class="layer-row" data-summary-item data-info-key="layer:roads" data-map-legend>
+          <label><input type="checkbox" id="tg-roads" checked><span class="swatch" style="background:rgba(15,118,110,.25);border-color:#0f766e"></span>校内道路（实线＝路网实测）</label>
+          <span class="cnt" id="cnt-roads">–</span>
+        </div>
+        <div class="layer-row" data-summary-item data-info-key="layer:roads-sch" data-map-legend>
+          <label><input type="checkbox" id="tg-roadssch" checked><span class="swatch" style="background:rgba(15,118,110,.12);border-color:#0f766e;border-style:dashed"></span>示意连接段（待现场核实）</label>
+          <span class="cnt" id="cnt-roadssch">–</span>
+        </div>
+        <div class="layer-row" data-summary-item data-info-key="layer:avoid" data-map-legend>
+          <label><input type="checkbox" id="tg-avoid" checked><span class="swatch" style="background:rgba(220,38,38,.15);border-color:#dc2626"></span>无人车避让区（示意范围）</label>
+          <span class="cnt" id="cnt-avoid">–</span>
+        </div>
+        <div class="layer-row" data-summary-item data-info-key="layer:ugv" data-map-legend>
+          <label><input type="checkbox" id="tg-ugv" checked><span class="swatch" style="background:rgba(124,58,237,.3);border-color:#7c3aed"></span>无人车路线（西线/东线）＋装载口</label>
+          <span class="cnt" id="cnt-ugv">–</span>
+        </div>
+        <div class="layer-row" data-summary-item data-info-key="layer:external" data-map-legend>
+          <label><input type="checkbox" id="tg-external" checked><span class="swatch dot" style="background:#6b7280"></span>校外参照（启航国际下沉广场）</label>
+          <span class="cnt" id="cnt-external">–</span>
+        </div>
+        <p class="hint">实线蓝色＝实测/已核验点位；黄虚线＝总平图校准示意楼位；绿虚线＝规划楼栋。道路：青实线＝路网实测折线（橙实线＝北门卸货动线），青虚线＝示意连接段（待现场核实）；红虚线面＝避让区（示意范围）；紫粗线＝无人车路线。计数为“已挂载/总数 · 筛选显示”。</p>
+      </section>
+      <section data-summary-group="business-strategy">
+        <h2>业务策略</h2>
+        <div class="filter-row" data-summary-item data-info-key="strategy:measured-only">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+            <input type="checkbox" id="flt-measured-only">仅看实测/已核验要素（隐藏示意与规划）
+          </label>
+        </div>
+        <div data-summary-item data-info-key="strategy:station-criteria">
+          <p class="hint">宿舍落位依据用户提供的官方总平面图相对关系：东北角本科组团位于实测足球场西侧、1#最北→4#最南正南排布，规划3#/4#南延；西北角研宿组团位于北门内侧西南、2#研在1#研正南且更大，规划5#/6#在2#研西侧南延。驿站坐标来自用户百度分享链接经官方转换并逆编码核验（北门内侧约43米）；距离为直线距离，楼位示意。</p>
+        </div>
+        <div data-summary-item data-info-key="strategy:peak-model">
+          <p class="hint">测算口径（精算版）：日均3000-6000件（活动期至10000）、高峰50%/90分钟、5000在校生（用户提供）；2台白犀牛R5、定时驻点、不过闸机；货箱5.5m³/载重800kg（用户规格）；件型小50%/中35%/大15%（0.006/0.022/0.06m³，重1/3/8kg）、装载利用率85%、驻点15分钟、装载8分钟、柜台45秒/件、自助12秒/件均为假设待厂商/现场核实。骑行耗时=路网实测里程÷60m/min，组团内步行优先30m/min。</p>
+        </div>
+      </section>
+      <section data-summary-group="output-results">
+        <h2>产出结果</h2>
+        <div class="result-item" data-summary-item data-info-key="result:station" id="res-station">
+          <b>顺丰速运（中国社会科学院校园营业站）· 官方POI</b>
+          <div class="sub" id="station-kpis">计算中…</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:dorm-dists" id="res-dorms">
+          <b>驿站至各宿舍楼直线距离（含规划）</b>
+          <div class="sub" id="dorm-dist-list">计算中…</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:peak-grade" id="res-grade">
+          <b>午间高峰需求分级（新口径模型）</b>
+          <div class="sub">日均3000–6000件（中值4500，电话核实）、午高峰2250件口径：研宿组团＝S级：件量占比约60%（含7/8号楼确认归属研宿；旧<s>55%</s>）、4500档高峰约1350件（旧<s>约1238件</s>）、均距103米（直线参考；路网84–163米）、排队压力贡献度约74%（旧<s>约69%</s>）——定时驻点首选。本科组团＝A级：占比约40%（旧<s>45%</s>）、4500档高峰约900件（旧<s>约1012件</s>）、均距192米（直线参考；路网193–267米）、贡献度约26%（旧<s>约31%</s>）——东线定时覆盖。权重60/40经运营方确认（7/8号楼归属研宿），贡献度按件量×距离倒数加权实算（0.60/103 : 0.40/191.5 ≈ 73.6 : 26.4）。<br><b>核心依据·单车极限测试验证需求分级</b>：资源砍半时模型自动保研宿舍东线，本科高峰0覆盖、日缺口1664件（按日均4500×本科占比40%＝1800件，减单车东线日覆盖136件；归属确认前45%口径为<s>1889件</s>，结论一致）——S级分级被优化结果反向证实，且7/8号楼（14层，约1400人）确认归属研宿后，研宿S级进一步强化。</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:peak-bottleneck" id="res-bottleneck">
+          <b>高峰吞吐瓶颈（精算修正）</b>
+          <div class="sub">4500件日午高峰2250件÷90分钟≈25件/分钟；单柜台45秒/件≈1.3件/分钟（90分钟120件），需约18.75个等效交付窗口（2250÷120），取整19个；无人车高峰分流120件可等效替代约1个窗口，扣除后仍需约17.75个、取整18个。高峰区间1500–3000件/90分钟。2台R5整数趟口径（西2趟+东1趟=3趟）：30格口分流90件（3-6%）、40格口120件（4-8%）、80格口240件（8-16%）——高峰趟次按满载口径计，按85%装载率折算40格口约102件、占比3-7%。格口是有效装载约束（物理容积可装198-256件但格口远小于此）。落地推荐"4自助道+6柜台"混合；结论不变——扩容优先自助/柜台，无人车为补充。</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:load-model" id="res-load">
+          <b>R5装载折算与格口敏感性（模型）</b>
+          <div class="sub">混合件型均积0.0197m³/均重2.75kg；5.5m³×85%利用率→体积上限约237件（大件占比10-20%波动区间198-256件）；800kg→载重上限约291件——体积为主约束。格口三档：30/40/80格口时有效装载即30/40/80件（格口远小于物理容量，格口为瓶颈）；除非取消格口改散装＋到站分拣，物理容量无法兑现。</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:east-first-stop" id="res-eastopt">
+          <b>东线首站优化对比（实测里程）</b>
+          <div class="sub">新序2#→1#→3#→4#：闭环608米/12.6分钟 vs 原序1#→2#→3#→4#：608米/12.1分钟——等距但多0.5分钟（1#→3#跨楼段75米替代2#→3#45米）。首站2#本科更近（193米）但引发折返；纯纵扫2#→3#→4#→1#为624米/13.9分钟更差。结论：保留原序1#首站；2#本科近端优势用于驻点选址（车站停2#/3#之间步行覆盖）而非改行驶序。</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:config-table" id="res-config">
+          <b>配置-件量对应表（2台R5·40格口基准）</b>
+          <div class="sub" id="config-brief">计算中…</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:ride-matrix" id="res-matrix">
+          <b>7点位骑行距离耗时矩阵（路网实测里程）</b>
+          <div class="sub" id="matrix-brief">计算中…</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:loop-compare" id="res-loops">
+          <b>西/东线单趟闭环·正逆序对比</b>
+          <div class="sub" id="loops-brief">计算中…</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:ugv-plan" id="res-ugv">
+          <b>2台白犀牛R5·跑线定时驻点建议（新口径）</b>
+          <div class="sub">车辆不过闸机：驻点与装载口须在无闸机连续通路（实测路网内），入楼尾段7-34米有闸机/台阶则停车点退至路口。定时驻点：西线1台（循环44.7分钟，午间2趟），东线1台（循环80.1分钟，午间1趟，11:30发车驻点至13:00），东线保留1#首站行驶序、停车点选2#/3#本科之间。扩容优先级（40/80格口结论一致）：①自助扫码交付道（12秒/件，性价比最高）②柜台窗口扩容③货架快周转/扩架④80格口车型或加车（80格口分流也仅8-16%，边际收益最低）。</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:route-risk" id="res-route">
+          <b>北门动线冲突风险</b>
+          <div class="sub">驿站距北门仅约43米：快递车北门外卸货（丰巢5号柜在北门外约120米）→人工/板车进站→驿站入库，与午间学生进出北门、外卖柜取餐（北门实测锚点）流线重叠，属高风险交汇。建议：卸货错峰至11:00前完成入库；卸货口与取件口分侧；无人车装载口设驿站背向北门一侧，出站走西侧研宿线，避免与进站板车对冲。</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:ugv-routes" id="res-ugv-routes">
+          <b>无人车可通行路线集合</b>
+          <div class="sub">西线（出站首选）：装载口（驿站南侧·背向北门）→向西约72米实测路→1#研（84米）→2#研（163米），主干单程按步行路网折线计，全天闭环325米（84＋78＋163，返程双向实测同路同距；旧直线值<s>82/124米、主干163米</s>保留追溯），与北门卸货动线反向不共线。东线：装载口→实测共享段先南后东→本科组团（223/193/239/267米，步行路网折线；旧直线值<s>177-217米</s>保留追溯）＋组团内串联（29＋45＋44米，楼间段双向实测同距），闭环608米（去程口径；1#本科返程实测222米与去程223米差1米，为路网双向返回差异，闭环采用去程223米并在此标注），保留1#首站序、停车点选2#/3#之间。两线零穿越避让区（脚本校验）。入楼尾段7-34米示意·待现场核实；车辆不过闸机，尾段有闸机则停车点退至路口。</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:west-path-check" id="res-west-check">
+          <b>西侧通路核验结论</b>
+          <div class="sub">驿站西侧至1#研通路存在于高德路网：步行规划命中，首段"向西步行72米左转"，全程约84米/67秒，非臆造直线。折线终点距1#研示意楼心约7米，入楼尾段标注"示意·待现场核实"。</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:day-schedule" id="res-schedule">
+          <b>全天排班与收班校验（08:00-21:00·2车）</b>
+          <div class="sub" id="schedule-brief">计算中…</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:cost-compare" id="res-cost">
+          <b>成本对比：2车+2兼职安全员 vs 4人工配送</b>
+          <div class="sub" id="cost-brief">计算中…</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:marginal" id="res-marginal">
+          <b>边际对比：第3台车 vs 等额自助扫码道</b>
+          <div class="sub" id="marginal-brief">计算中…</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:single-vs-double" id="res-single-vs">
+          <b>1台 vs 2台对比与合同决策</b>
+          <div class="sub" id="single-vs-brief">计算中…</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:elasticity" id="res-elastic">
+          <b>件量弹性：配置与月度总成本（2000-10000）</b>
+          <div class="sub" id="elastic-brief">计算中…</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:single-struct" id="res-single-struct">
+          <b>单车午高峰作业结构：串跑 vs 交替跑</b>
+          <div class="sub" id="single-struct-brief">计算中…</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:single-cut" id="res-single-cut">
+          <b>单车砍线决策与本科覆盖缺口</b>
+          <div class="sub" id="single-cut-brief">计算中…</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:single-cost" id="res-single-cost">
+          <b>单车成本（安全员两档×装载率敏感性）</b>
+          <div class="sub" id="single-cost-brief">计算中…</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:gaps" id="res-gaps">
+          <b>待现场核实清单</b>
+          <div class="sub">各楼精确楼位与朝向（现按总平面图相对关系示意）；规划4幢的红线落位；气膜体育馆轮廓；东门/南门具体开口；南综合楼与校内下沉广场位置；驿站建筑实际轮廓；教学综合楼在建进度。</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:conflict" id="res-conflict">
+          <b>数据口径提示</b>
+          <div class="sub">①实测“下沉广场”POI属校外启航国际3期，非校内下沉广场；②“丰巢快递柜（标注北门）”实测位于校区中部，名称与位置不一致；③图书馆实测POI在校区中部偏南，官方图“东南部”按建筑主体延展理解，以实测点为锚；④原“6#-8#宿舍楼”描述已由官方总平面图口径取代，8号楼北侧快递柜POI仍保留为快递现状锚点；⑤驿站坐标来自用户链接官方转换，高德快照暂未收录；⑥7/8号楼（14层，约1400人）已确认归属研宿，研宿占比由55%上调至60%；规划图编号与施工交付编号为两套体系，归属经运营方确认而非地图读出。</div>
+        </div>
+        <div class="result-item" data-summary-item data-info-key="result:version-log" id="res-version">
+          <b>版本演进说明（当前V6.1）</b>
+          <div class="sub">V1 空间布局初版（驿站建议位）→ V2 官方驿站落位（用户链接核验，北门内侧43米）→ V3 宿舍按总平图校准（10幢）→ V4 高峰吞吐分级＋道路网络/避让区/无人车路线 → V5 骑行矩阵＋装载折算＋趟次精算 → V6 排班成本＋边际对比＋弹性表＋单车方案 → <b>V6.1 距离重测（11段步行路网折线，旧直线值删除线保留）＋电话核实6问采纳（日均3000–6000件等）＋安全员口径统一（2名兼职×4500＝9000含于17400）＋等效窗口逻辑修正（全量18.75/19，扣分流17.75/18）＋7/8号楼归属确认（研宿），分级权重55/45→60/40，缺口1889→1664件，排班/成本/趟次零修正</b>。</div>
+        </div>
+      </section>
+    </aside>
+    <div id="detail" hidden>
+      <button type="button" class="btn" id="detail-close" aria-label="关闭详情">✕</button>
+      <h3 id="detail-title"></h3>
+      <span class="tag" id="detail-tag"></span>
+      <p id="detail-note"></p>
+    </div>
+  </main>
+</div>
+<script>
+window.__CAMPUS_DATA__ = {"campus": {"name": "中国社会科学院大学良乡校区", "address_short": "北京市房山区 · 良乡高教园区", "center": [116.18021, 39.739792], "area_m2": 324338, "poly": [[116.183863, 39.739811], [116.183673, 39.737486], [116.183665, 39.737398], [116.183658, 39.737333], [116.183647, 39.737311], [116.183639, 39.737297], [116.183614, 39.737281], [116.183583, 39.737272], [116.18356, 39.737268], [116.183068, 39.737254], [116.182181, 39.737236], [116.181229, 39.737232], [116.179826, 39.73723], [116.178518, 39.737279], [116.178351, 39.737294], [116.178172, 39.737324], [116.177742, 39.737417], [116.176997, 39.737628], [116.176935, 39.737654], [116.176897, 39.737687], [116.176887, 39.737706], [116.176814, 39.737918], [116.176696, 39.739049], [116.176396, 39.74054], [116.175991, 39.742104], [116.175991, 39.74212], [116.175996, 39.742136], [116.17601, 39.742144], [116.176024, 39.742147], [116.176665, 39.742151], [116.177416, 39.742151], [116.178444, 39.742158], [116.179196, 39.742134], [116.180793, 39.742144], [116.181896, 39.742145], [116.182733, 39.742154], [116.183455, 39.742145], [116.183945, 39.742139], [116.183988, 39.742133], [116.184, 39.742128], [116.184025, 39.742114], [116.184044, 39.742099], [116.184055, 39.742082], [116.184062, 39.74206], [116.184063, 39.742023], [116.183863, 39.739811]]}, "measured": [{"id": "library", "name": "图书馆", "cat": "公共建筑", "lng": 116.179926, "lat": 39.739329, "note": "高德POI实测：良乡校区图书馆。官方总平面图口径为东南部（以本实测点为锚点微调理解，POI点为图书馆主入口/标注点，建筑主体向东南延展）。", "src": "poi"}, {"id": "north-complex", "name": "北综合楼（风味餐厅）", "cat": "公共建筑", "lng": 116.178675, "lat": 39.738325, "note": "高德POI实测：北综合楼，含风味餐厅/风味食堂（校内瑞幸门店地址注明位于北综合楼1楼风味食堂东侧）。官方总平面图口径为中西部，与实测POI位置基本一致。", "src": "poi"}, {"id": "teach-complex", "name": "教学综合楼（在建）", "cat": "公共建筑", "lng": 116.178725, "lat": 39.738825, "note": "高德POI实测：教学综合楼，官方总平面图口径为西南角（实测点位于校区西南部，与官方口径一致）。在建状态来自用户描述，未另行核验。", "src": "poi"}, {"id": "marx", "name": "马克思主义学院", "cat": "公共建筑", "lng": 116.183155, "lat": 39.739348, "note": "高德POI实测：位于校区东侧，可作为东半区参照物。", "src": "poi"}, {"id": "duxue", "name": "笃学楼", "cat": "公共建筑", "lng": 116.180246, "lat": 39.740783, "note": "高德POI实测：位于校区北部，教学/办公建筑。", "src": "poi"}, {"id": "shensi", "name": "慎思楼", "cat": "公共建筑", "lng": 116.179715, "lat": 39.741148, "note": "高德POI实测：位于校区中北部，教学/办公建筑。", "src": "poi"}, {"id": "canteen1", "name": "第一食堂", "cat": "餐饮配套", "lng": 116.17894, "lat": 39.740891, "note": "高德POI实测：第一食堂，位于校区西北部。", "src": "poi"}, {"id": "zhengxin", "name": "政心驿站（服务点）", "cat": "餐饮配套", "lng": 116.178625, "lat": 39.740175, "note": "高德POI实测：校内服务驿站（非快递驿站），位于西部生活组团附近。", "src": "poi"}, {"id": "locker8", "name": "快递柜·8号楼北侧", "cat": "快递锚点", "lng": 116.181525, "lat": 39.739725, "note": "高德POI实测：校内快递柜，地址注明“8号楼北侧”。是宿舍区东部与快递服务现状的关键锚点，但不等于约300㎡快递驿站本体。", "src": "poi"}, {"id": "hive-north", "name": "丰巢快递柜（标注北门）", "cat": "快递锚点", "lng": 116.180275, "lat": 39.739775, "note": "高德POI实测：丰巢柜。名称含“北门”，但实测位置在校区中部、校区中心点附近，与北边界相距约260米，名称与位置不一致，仅作快递现状参考。", "src": "poi"}, {"id": "hive-gate5", "name": "丰巢5号柜（北门）", "cat": "快递锚点", "lng": 116.178048, "lat": 39.742014, "note": "高德POI实测：位于北边界外约120米（高教园一号路侧），属北门外快递设施。", "src": "poi"}, {"id": "waimai-north", "name": "北门美团外卖柜", "cat": "快递锚点", "lng": 116.179375, "lat": 39.742125, "note": "高德POI实测：地址注明“北门8号楼前”，紧贴校区北边界，是北门位置的最强锚点。", "src": "poi"}, {"id": "north-gate", "name": "北门（锚点定位）", "cat": "校门", "lng": 116.179375, "lat": 39.742105, "note": "以紧贴北边界的外卖柜/丰巢柜位置锚定；逆地理编码该处返回“中国社会科学院大学良乡校区(北门)”。", "src": "anchor"}, {"id": "football", "name": "运动场·足球场（实测）", "cat": "运动设施", "lng": 116.182485, "lat": 39.741133, "note": "高德POI实测：良乡校区足球场，位于校区东北角，是东北角本科宿舍组团的东侧锚点。", "src": "poi"}, {"id": "basketball", "name": "篮球场（实测）", "cat": "运动设施", "lng": 116.181433, "lat": 39.740503, "note": "高德POI实测：良乡校区篮球场，位于足球场西南侧、东北角宿舍组团东南方向。", "src": "poi"}], "external": [{"id": "sunken-ext", "name": "下沉广场（校外·启航国际3期）", "cat": "校外参照", "lng": 116.181629, "lat": 39.742901, "note": "高德POI实测，逆地理编码确认归属启航国际3期（北门外商业体），非校内下沉广场，仅作方位参照。"}], "schematicPoints": [{"id": "gate-south", "name": "南门（示意）", "cat": "校门（示意）", "lng": 116.1802, "lat": 39.7373, "note": "示意位置：高德无独立POI。置于南边界（文昌西路侧）中段，具体开口位置需现场核实。"}, {"id": "gate-east", "name": "东门（示意）", "cat": "校门（示意）", "lng": 116.1839, "lat": 39.7405, "note": "示意位置：高德无独立POI。置于东边界（长于大街侧），具体开口位置需现场核实。"}, {"id": "sunken-plaza", "name": "下沉广场（校内·示意）", "cat": "公共空间（示意）", "lng": 116.1795, "lat": 39.7387, "note": "示意位置：校内下沉广场无独立POI，暂置于图书馆西侧公共空间带。注意：检索到的实测“下沉广场”POI位于校外北侧启航国际3期商业体（已单独标注），与校内下沉广场不是同一对象。"}], "schematicPolys": [{"id": "dorm-b1", "name": "1#本科生宿舍", "cat": "宿舍楼（示意）", "group": "ne", "area_m2": 9900, "planned": false, "poly": [[116.18080683496692, 39.74174392039624], [116.18179316503307, 39.74174392039624], [116.18179316503307, 39.74195607960376], [116.18080683496692, 39.74195607960376], [116.18080683496692, 39.74174392039624]], "lng": 116.1813, "lat": 39.74185, "note": "示意楼位（按官方总平面图相对关系校准）：实测足球场POI西侧本科组团一列，1#最北→4#最南逐栋正南排布；建筑面积9900㎡为用户提供，轮廓按约5层折算、长宽比示意。距官方驿站直线约177米（楼位按总平面图相对关系示意，距离随之推定，非实测楼距）。", "dist_m": 177}, {"id": "dorm-b2", "name": "2#本科生宿舍", "cat": "宿舍楼（示意）", "group": "ne", "area_m2": 8470, "planned": false, "poly": [[116.18084384363716, 39.741331880348575], [116.18175615636282, 39.741331880348575], [116.18175615636282, 39.74152811965143], [116.18084384363716, 39.74152811965143], [116.18084384363716, 39.741331880348575]], "lng": 116.1813, "lat": 39.74143, "note": "示意楼位（按官方总平面图相对关系校准）：实测足球场POI西侧本科组团一列，1#最北→4#最南逐栋正南排布；建筑面积8470㎡为用户提供，轮廓按约5层折算、长宽比示意。距官方驿站直线约179米（楼位按总平面图相对关系示意，距离随之推定，非实测楼距）。", "dist_m": 179}, {"id": "dorm-b3", "name": "3#本科生宿舍", "cat": "宿舍楼（示意）", "group": "ne", "area_m2": 8900, "planned": false, "poly": [[116.18083241088961, 39.7409094205411], [116.18176758911038, 39.7409094205411], [116.18176758911038, 39.741110579458905], [116.18083241088961, 39.741110579458905], [116.18083241088961, 39.7409094205411]], "lng": 116.1813, "lat": 39.74101, "note": "示意楼位（按官方总平面图相对关系校准）：实测足球场POI西侧本科组团一列，1#最北→4#最南逐栋正南排布；建筑面积8900㎡为用户提供，轮廓按约5层折算、长宽比示意。距官方驿站直线约193米（楼位按总平面图相对关系示意，距离随之推定，非实测楼距）。", "dist_m": 193}, {"id": "dorm-b4", "name": "4#本科生宿舍", "cat": "宿舍楼（示意）", "group": "ne", "area_m2": 9120, "planned": false, "poly": [[116.18082666986254, 39.740488185012865], [116.18177333013745, 39.740488185012865], [116.18177333013745, 39.74069181498713], [116.18082666986254, 39.74069181498713], [116.18082666986254, 39.740488185012865]], "lng": 116.1813, "lat": 39.74059, "note": "示意楼位（按官方总平面图相对关系校准）：实测足球场POI西侧本科组团一列，1#最北→4#最南逐栋正南排布；建筑面积9120㎡为用户提供，轮廓按约5层折算、长宽比示意。距官方驿站直线约217米（楼位按总平面图相对关系示意，距离随之推定，非实测楼距）。", "dist_m": 217}, {"id": "dorm-b3p", "name": "规划3#本科生宿舍", "cat": "宿舍楼（规划）", "group": "ne", "area_m2": 7600, "planned": true, "poly": [[116.18086791331098, 39.74007705605809], [116.18173208668901, 39.74007705605809], [116.18173208668901, 39.74026294394191], [116.18086791331098, 39.74026294394191], [116.18086791331098, 39.74007705605809]], "lng": 116.1813, "lat": 39.74017, "note": "规划楼栋（未建成）：相对位置与建筑面积7600㎡来自用户提供的官方总平面图；轮廓按约5层折算占地、长宽比示意，绿虚线表达。实际落位以校方红线图为准。距官方驿站直线约247米（楼位按总平面图相对关系示意，距离随之推定，非实测楼距）。", "dist_m": 247}, {"id": "dorm-b4p", "name": "规划4#本科生宿舍", "cat": "宿舍楼（规划）", "group": "ne", "area_m2": 7600, "planned": true, "poly": [[116.1808679159443, 39.73965705605809], [116.18173208405568, 39.73965705605809], [116.18173208405568, 39.73984294394191], [116.1808679159443, 39.73984294394191], [116.1808679159443, 39.73965705605809]], "lng": 116.1813, "lat": 39.73975, "note": "规划楼栋（未建成）：相对位置与建筑面积7600㎡来自用户提供的官方总平面图；轮廓按约5层折算占地、长宽比示意，绿虚线表达。实际落位以校方红线图为准。距官方驿站直线约281米（楼位按总平面图相对关系示意，距离随之推定，非实测楼距）。", "dist_m": 281}, {"id": "dorm-g1", "name": "1#研究生宿舍", "cat": "宿舍楼（示意）", "group": "nw", "area_m2": 16630, "planned": false, "poly": [[116.17766082581265, 39.74146251338606], [116.17893917418733, 39.74146251338606], [116.17893917418733, 39.741737486613935], [116.17766082581265, 39.741737486613935], [116.17766082581265, 39.74146251338606]], "lng": 116.1783, "lat": 39.7416, "note": "示意楼位（按官方总平面图相对关系校准）：北门锚点内侧西南方向研究生组团，1#研靠北、2#研在其正南且体量更大；建筑面积16630㎡为用户提供，轮廓按约5层折算、长宽比示意。距官方驿站直线约82米（楼位按总平面图相对关系示意，距离随之推定，非实测楼距）。", "dist_m": 82}, {"id": "dorm-g2", "name": "2#研究生宿舍", "cat": "宿舍楼（示意）", "group": "nw", "area_m2": 20064, "planned": false, "poly": [[116.17759793499572, 39.74072898396929], [116.17900206500427, 39.74072898396929], [116.17900206500427, 39.7410310160307], [116.17759793499572, 39.7410310160307], [116.17759793499572, 39.74072898396929]], "lng": 116.1783, "lat": 39.74088, "note": "示意楼位（按官方总平面图相对关系校准）：北门锚点内侧西南方向研究生组团，1#研靠北、2#研在其正南且体量更大；建筑面积20064㎡为用户提供，轮廓按约5层折算、长宽比示意。距官方驿站直线约124米（楼位按总平面图相对关系示意，距离随之推定，非实测楼距）。", "dist_m": 124}, {"id": "dorm-g5p", "name": "规划5#研究生宿舍", "cat": "宿舍楼（规划）", "group": "nw", "area_m2": 12600, "planned": true, "poly": [[116.17679364732159, 39.740180326066984], [116.17790635267842, 39.740180326066984], [116.17790635267842, 39.74041967393301], [116.17679364732159, 39.74041967393301], [116.17679364732159, 39.740180326066984]], "lng": 116.17735, "lat": 39.7403, "note": "规划楼栋（未建成）：相对位置与建筑面积12600㎡来自用户提供的官方总平面图；轮廓按约5层折算占地、长宽比示意，绿虚线表达。实际落位以校方红线图为准。距官方驿站直线约227米（楼位按总平面图相对关系示意，距离随之推定，非实测楼距）。", "dist_m": 227}, {"id": "dorm-g6p", "name": "规划6#研究生宿舍", "cat": "宿舍楼（规划）", "group": "nw", "area_m2": 13600, "planned": true, "poly": [[116.17677199651408, 39.73955566776353], [116.17792800348593, 39.73955566776353], [116.17792800348593, 39.73980433223647], [116.17677199651408, 39.73980433223647], [116.17677199651408, 39.73955566776353]], "lng": 116.17735, "lat": 39.73968, "note": "规划楼栋（未建成）：相对位置与建筑面积13600㎡来自用户提供的官方总平面图；轮廓按约5层折算占地、长宽比示意，绿虚线表达。实际落位以校方红线图为准。距官方驿站直线约279米（楼位按总平面图相对关系示意，距离随之推定，非实测楼距）。", "dist_m": 279}, {"id": "gym", "name": "气膜体育馆·运动区", "cat": "运动区（示意）", "poly": [[116.18289111090763, 39.741519070019905], [116.18370888909237, 39.741519070019905], [116.18370888909237, 39.7418809299801], [116.18289111090763, 39.7418809299801], [116.18289111090763, 39.741519070019905]], "lng": 116.1833, "lat": 39.7417, "note": "示意位置：气膜馆无独立POI，按用户描述置于校区东北角、实测足球场东北侧，轮廓尺寸为示意。运动区以实测足球场/篮球场POI为锚点。"}, {"id": "south-complex", "name": "南综合楼（示意）", "cat": "公共建筑（示意）", "poly": [[116.1797495429598, 39.73780953500995], [116.1804504570402, 39.73780953500995], [116.1804504570402, 39.737990464990055], [116.1797495429598, 39.737990464990055], [116.1797495429598, 39.73780953500995]], "lng": 116.1801, "lat": 39.7379, "note": "示意位置：高德无独立POI。按官方总平面图口径置于校区中南部（图书馆实测点南侧、近南边界中部），需现场核实。"}], "station": {"id": "station-official", "name": "顺丰速运（中国社会科学院校园营业站）", "cat": "快递驿站·官方POI", "hours": "08:00-21:00", "poly": [[116.17913685704018, 39.74168776750498], [116.17934714295983, 39.74168776750498], [116.17934714295983, 39.74177823249503], [116.17913685704018, 39.74177823249503], [116.17913685704018, 39.74168776750498]], "lng": 116.179242, "lat": 39.741733, "src": "user_link_converted", "label": "顺丰校园营业站 官方POI·营业时间08:00-21:00", "note": "官方POI（用户提供百度地图分享链接核验）：名称与地址匹配“高教园一号路·中国社会科学院大学(良乡校区)”。坐标经百度墨卡托→BD09经纬度→高德GCJ-02官方转换，逆地理编码确认落位“校区(北门)”，位于北门内侧约43米、高教园一号路一侧、设备楼附近（用户描述）。营业时间08:00-21:00为用户提供信息；蓝色实块轮廓尺寸为示意，非实测建筑轮廓。高德检索接口与受治理POI快照暂未收录该站点。"}, "walkRings": [{"id": "ring100", "r": 100, "poly": [[116.1804102551091, 39.741733], [116.18040026052468, 39.741851080506805], [116.18037044778157, 39.7419671406234], [116.18032132698404, 39.74207919452901], [116.18025373860257, 39.74218532495025], [116.18016883909311, 39.74228371596618], [116.1800680811098, 39.742372684079236], [116.17995318864966, 39.74245070702035], [116.17982612755455, 39.74251644979536], [116.17968907187503, 39.742568787527155], [116.17954436667178, 39.742606824702634], [116.17939448789093, 39.74262991049518], [116.179242, 39.742637649900495], [116.17908951210907, 39.74262991049518], [116.17893963332823, 39.742606824702634], [116.17879492812497, 39.742568787527155], [116.17865787244546, 39.74251644979536], [116.17853081135034, 39.74245070702035], [116.17841591889021, 39.742372684079236], [116.17831516090689, 39.74228371596618], [116.17823026139743, 39.74218532495025], [116.17816267301596, 39.74207919452901], [116.17811355221843, 39.7419671406234], [116.17808373947533, 39.741851080506805], [116.17807374489091, 39.741733], [116.17808373947533, 39.7416149194932], [116.17811355221843, 39.741498859376605], [116.17816267301596, 39.741386805470995], [116.17823026139743, 39.74128067504976], [116.17831516090689, 39.741182284033826], [116.17841591889021, 39.74109331592077], [116.17853081135034, 39.741015292979654], [116.17865787244546, 39.74094955020465], [116.17879492812497, 39.74089721247285], [116.17893963332823, 39.74085917529737], [116.17908951210907, 39.740836089504825], [116.179242, 39.74082835009951], [116.17939448789093, 39.740836089504825], [116.17954436667178, 39.74085917529737], [116.17968907187503, 39.74089721247285], [116.17982612755455, 39.74094955020465], [116.17995318864966, 39.741015292979654], [116.1800680811098, 39.74109331592077], [116.18016883909311, 39.741182284033826], [116.18025373860257, 39.74128067504976], [116.18032132698404, 39.741386805470995], [116.18037044778157, 39.741498859376605], [116.18040026052468, 39.7416149194932], [116.1804102551091, 39.741733]]}, {"id": "ring200", "r": 200, "poly": [[116.18157851021817, 39.741733], [116.18155852104935, 39.74196916101361], [116.18149889556312, 39.7422012812468], [116.18140065396808, 39.74242538905802], [116.18126547720514, 39.742637649900495], [116.18109567818621, 39.74283443193235], [116.18089416221959, 39.743012368158475], [116.18066437729931, 39.743168414040696], [116.1804102551091, 39.74329989959071], [116.18013614375005, 39.743404575054306], [116.17984673334354, 39.743480649405264], [116.17954697578186, 39.74352682099037], [116.179242, 39.74354229980098], [116.17893702421814, 39.74352682099037], [116.17863726665647, 39.743480649405264], [116.17834785624996, 39.743404575054306], [116.17807374489091, 39.74329989959071], [116.1778196227007, 39.743168414040696], [116.17758983778042, 39.743012368158475], [116.1773883218138, 39.74283443193235], [116.17721852279486, 39.742637649900495], [116.17708334603192, 39.74242538905802], [116.17698510443688, 39.7422012812468], [116.17692547895065, 39.74196916101361], [116.17690548978183, 39.741733], [116.17692547895065, 39.7414968389864], [116.17698510443688, 39.74126471875321], [116.17708334603192, 39.74104061094199], [116.17721852279486, 39.74082835009951], [116.1773883218138, 39.740631568067656], [116.17758983778042, 39.74045363184153], [116.1778196227007, 39.74029758595931], [116.17807374489091, 39.7401661004093], [116.17834785624996, 39.7400614249457], [116.17863726665647, 39.73998535059474], [116.17893702421814, 39.73993917900964], [116.179242, 39.73992370019903], [116.17954697578186, 39.73993917900964], [116.17984673334354, 39.73998535059474], [116.18013614375005, 39.7400614249457], [116.1804102551091, 39.7401661004093], [116.18066437729931, 39.74029758595931], [116.18089416221959, 39.74045363184153], [116.18109567818621, 39.740631568067656], [116.18126547720514, 39.74082835009951], [116.18140065396808, 39.74104061094199], [116.18149889556312, 39.74126471875321], [116.18155852104935, 39.7414968389864], [116.18157851021817, 39.741733]]}, {"id": "ring300", "r": 300, "poly": [[116.18274676532727, 39.741733], [116.18271678157404, 39.742087241520416], [116.18262734334469, 39.74243542187019], [116.18247998095211, 39.74277158358703], [116.18227721580772, 39.74308997485073], [116.18202251727932, 39.74338514789853], [116.18172024332938, 39.74365205223771], [116.18137556594897, 39.743886121061045], [116.18099438266363, 39.74408334938607], [116.18058321562508, 39.74424036258145], [116.18014910001531, 39.7443544741079], [116.17969946367279, 39.74442373148555], [116.179242, 39.74444694970147], [116.17878453632721, 39.74442373148555], [116.17833489998469, 39.7443544741079], [116.17790078437493, 39.74424036258145], [116.17748961733638, 39.74408334938607], [116.17710843405104, 39.743886121061045], [116.17676375667062, 39.74365205223771], [116.17646148272068, 39.74338514789853], [116.17620678419229, 39.74308997485073], [116.1760040190479, 39.74277158358703], [116.17585665665531, 39.74243542187019], [116.17576721842596, 39.742087241520416], [116.17573723467274, 39.741733], [116.17576721842596, 39.74137875847959], [116.17585665665531, 39.741030578129816], [116.1760040190479, 39.74069441641298], [116.17620678419229, 39.740376025149274], [116.17646148272068, 39.74008085210148], [116.17676375667062, 39.7398139477623], [116.17710843405104, 39.73957987893896], [116.17748961733638, 39.73938265061394], [116.17790078437493, 39.739225637418556], [116.17833489998469, 39.739111525892106], [116.17878453632721, 39.73904226851446], [116.179242, 39.73901905029854], [116.17969946367279, 39.73904226851446], [116.18014910001531, 39.739111525892106], [116.18058321562508, 39.739225637418556], [116.18099438266363, 39.73938265061394], [116.18137556594897, 39.73957987893896], [116.18172024332938, 39.7398139477623], [116.18202251727932, 39.74008085210148], [116.18227721580772, 39.740376025149274], [116.18247998095211, 39.74069441641298], [116.18262734334469, 39.741030578129816], [116.18271678157404, 39.74137875847959], [116.18274676532727, 39.741733]]}], "dormDists": [{"id": "dorm-b1", "name": "1#本科生宿舍", "dist_m": 177, "planned": false, "group": "ne"}, {"id": "dorm-b2", "name": "2#本科生宿舍", "dist_m": 179, "planned": false, "group": "ne"}, {"id": "dorm-b3", "name": "3#本科生宿舍", "dist_m": 193, "planned": false, "group": "ne"}, {"id": "dorm-b4", "name": "4#本科生宿舍", "dist_m": 217, "planned": false, "group": "ne"}, {"id": "dorm-b3p", "name": "规划3#本科生宿舍", "dist_m": 247, "planned": true, "group": "ne"}, {"id": "dorm-b4p", "name": "规划4#本科生宿舍", "dist_m": 281, "planned": true, "group": "ne"}, {"id": "dorm-g1", "name": "1#研究生宿舍", "dist_m": 82, "planned": false, "group": "nw"}, {"id": "dorm-g2", "name": "2#研究生宿舍", "dist_m": 124, "planned": false, "group": "nw"}, {"id": "dorm-g5p", "name": "规划5#研究生宿舍", "dist_m": 227, "planned": true, "group": "nw"}, {"id": "dorm-g6p", "name": "规划6#研究生宿舍", "dist_m": 279, "planned": true, "group": "nw"}], "roadsMeasured": [{"id": "rw-g1", "name": "驿站→1#研究生宿舍", "group": "nw", "polyline": [[116.17924, 39.741714], [116.178533, 39.741714], [116.17839, 39.741714], [116.178385, 39.741714], [116.178385, 39.741602]], "dist_m": 84, "note": "实测路段：高德步行路径规划返回的路网折线，全长84米。以高德路网收录为准，路面宽度/限行需现场核实。"}, {"id": "rw-g2", "name": "驿站→2#研究生宿舍", "group": "nw", "polyline": [[116.17924, 39.741714], [116.178533, 39.741714], [116.17839, 39.741714], [116.178385, 39.741714], [116.17839, 39.74138], [116.17839, 39.741285], [116.178381, 39.740881]], "dist_m": 163, "note": "实测路段：高德步行路径规划返回的路网折线，全长163米。以高德路网收录为准，路面宽度/限行需现场核实。"}, {"id": "rw-b1", "name": "驿站→1#本科生宿舍", "group": "ne", "polyline": [[116.17924, 39.741714], [116.179427, 39.741714], [116.179431, 39.741354], [116.179431, 39.74135], [116.179653, 39.74135], [116.180803, 39.741345], [116.180951, 39.741345], [116.180951, 39.741341], [116.180959, 39.741693]], "dist_m": 223, "note": "实测路段：高德步行路径规划返回的路网折线，全长223米。以高德路网收录为准，路面宽度/限行需现场核实。"}, {"id": "rw-b3", "name": "驿站→3#本科生宿舍", "group": "ne", "polyline": [[116.17924, 39.741714], [116.179427, 39.741714], [116.179431, 39.741354], [116.17944, 39.741168], [116.179449, 39.740972], [116.179449, 39.740968], [116.179714, 39.740977], [116.179865, 39.741024], [116.180638, 39.741046], [116.180677, 39.741033], [116.180703, 39.740964], [116.180781, 39.740951], [116.180933, 39.740946], [116.180937, 39.741016]], "dist_m": 239, "note": "实测路段：高德步行路径规划返回的路网折线，全长239米。以高德路网收录为准，路面宽度/限行需现场核实。"}, {"id": "rw-b4", "name": "驿站→4#本科生宿舍", "group": "ne", "polyline": [[116.17924, 39.741714], [116.179427, 39.741714], [116.179431, 39.741354], [116.17944, 39.741168], [116.179449, 39.740972], [116.179449, 39.740968], [116.179714, 39.740977], [116.179865, 39.741024], [116.180638, 39.741046], [116.180677, 39.741033], [116.180703, 39.740964], [116.180781, 39.740951], [116.180933, 39.740946], [116.180933, 39.740942], [116.180933, 39.740764], [116.180924, 39.740603]], "dist_m": 267, "note": "实测路段：高德步行路径规划返回的路网折线，全长267米。以高德路网收录为准，路面宽度/限行需现场核实。"}, {"id": "rw-gate", "name": "驿站→北门（卸货进站动线）", "group": "gate", "polyline": [[116.17924, 39.741714], [116.179427, 39.741714], [116.179436, 39.741944], [116.17944, 39.742101]], "dist_m": 57, "note": "实测路段：高德步行路径规划返回的路网折线，全长57米。以高德路网收录为准，路面宽度/限行需现场核实。"}], "roadsSchematic": [{"id": "rw-g1-tail", "name": "驿站→1#研究生宿舍·入楼尾段", "polyline": [[116.178385, 39.741602], [116.1783, 39.7416]], "dist_m": 7, "kind": "tail", "note": "示意连接段（待现场核实）：实测折线终点至示意楼中心约7米，楼位为总平图示意，入楼通路与楼门口位置需现场确认。"}, {"id": "rw-g2-tail", "name": "驿站→2#研究生宿舍·入楼尾段", "polyline": [[116.178381, 39.740881], [116.1783, 39.74088]], "dist_m": 7, "kind": "tail", "note": "示意连接段（待现场核实）：实测折线终点至示意楼中心约7米，楼位为总平图示意，入楼通路与楼门口位置需现场确认。"}, {"id": "rw-b1-tail", "name": "驿站→1#本科生宿舍·入楼尾段", "polyline": [[116.180959, 39.741693], [116.1813, 39.74185]], "dist_m": 34, "kind": "tail", "note": "示意连接段（待现场核实）：实测折线终点至示意楼中心约34米，楼位为总平图示意，入楼通路与楼门口位置需现场确认。"}, {"id": "rw-b3-tail", "name": "驿站→3#本科生宿舍·入楼尾段", "polyline": [[116.180937, 39.741016], [116.1813, 39.74101]], "dist_m": 31, "kind": "tail", "note": "示意连接段（待现场核实）：实测折线终点至示意楼中心约31米，楼位为总平图示意，入楼通路与楼门口位置需现场确认。"}, {"id": "rw-b4-tail", "name": "驿站→4#本科生宿舍·入楼尾段", "polyline": [[116.180924, 39.740603], [116.1813, 39.74059]], "dist_m": 32, "kind": "tail", "note": "示意连接段（待现场核实）：实测折线终点至示意楼中心约32米，楼位为总平图示意，入楼通路与楼门口位置需现场确认。"}, {"id": "rw-b2-link", "name": "2#本科生宿舍·组团内连接", "polyline": [[116.180959, 39.741693], [116.1813, 39.74143]], "dist_m": 41, "kind": "link", "note": "示意连接段（待现场核实）：2#本科无独立实测折线，按组团内道路自1#本科折线终点侧接，组团内通路需现场确认。"}, {"id": "rw-ne-spine", "name": "本科组团纵向串联路", "polyline": [[116.1813, 39.74185], [116.1813, 39.74143], [116.1813, 39.74101], [116.1813, 39.74059]], "dist_m": 139, "kind": "spine", "note": "示意连接段（待现场核实）：按总平图楼栋正南排布推定的组团内纵向通路，实际线形以现场为准。"}], "ugvLines": [{"id": "ugv-west", "name": "无人车西线（研宿·出站首选）", "polyline": [[116.17924, 39.741714], [116.178533, 39.741714], [116.17839, 39.741714], [116.178385, 39.741714], [116.17839, 39.74138], [116.17839, 39.741285], [116.178381, 39.740881]], "dist_m": 163, "stops": ["1#研究生宿舍（82米）", "2#研究生宿舍（124米）"], "note": "出站首选：装载口设驿站南侧（背向北门），出站即向西走实测路网（首段向西约72米），与北门卸货进站动线（驿站→北门57米实测路）方向相反、不共线。沿线停靠1#研、2#研楼下；主干为实测路网。不穿越两处避让区（脚本校验）。"}, {"id": "ugv-east", "name": "无人车东线（本科）", "polyline": [[116.17924, 39.741714], [116.179427, 39.741714], [116.179431, 39.741354], [116.17944, 39.741168], [116.179449, 39.740972], [116.179449, 39.740968], [116.179714, 39.740977], [116.179865, 39.741024], [116.180638, 39.741046], [116.180677, 39.741033], [116.180703, 39.740964], [116.180781, 39.740951], [116.180933, 39.740946], [116.180937, 39.741016]], "dist_m": 239, "stops": ["1#本科（177米）", "2#本科（179米）", "3#本科（193米）", "4#本科（217米）"], "note": "第二分拨线：自驿站南侧装载口出站，经实测共享段先向南再折向东，至本科组团后沿纵向串联路（示意）逐栋停靠。首站优化对比后保留1#首站行驶序（新序等距但多0.5分钟），停车点选2#/3#本科之间。不穿越避让区（脚本校验）。"}], "loadPort": {"id": "load-port", "name": "无人车装载口（示意·背向北门）", "lng": 116.179242, "lat": 39.741613, "note": "示意点位：设于驿站南侧约13米、背向北门一侧，出站即接西线实测路网；与北门卸货进站动线分离。车辆不过闸机：驻点与装载口须在无闸机连续通路，实际开口需现场确认。"}, "avoidZones": [{"id": "avoid-plaza-lib", "name": "避让区·下沉广场—图书馆人流密集带", "poly": [[116.17935, 39.73855], [116.18035, 39.73855], [116.18035, 39.73955], [116.17935, 39.73955], [116.17935, 39.73855]], "lng": 116.17985, "lat": 39.73905, "note": "避让约束（示意范围）：覆盖校内下沉广场（示意）至实测图书馆的人流密集走廊，午间人流叠加，无人车不得穿行；范围为示意缓冲，需按现场人流边界调整。"}, {"id": "avoid-north-complex", "name": "避让区·北综合楼（风味餐厅）周边", "poly": [[116.17937591840266, 39.738325], [116.17936992194856, 39.73839584830409], [116.17935203518725, 39.73846548437404], [116.17932256416617, 39.73853271671741], [116.17928201314268, 39.73859639497015], [116.17923107595603, 39.73865542957971], [116.17917062415557, 39.73870881044754], [116.17910169208842, 39.73875562421221], [116.17902545920133, 39.73879506987721], [116.17894322986014, 39.738826472516294], [116.17885641103167, 39.738849294821584], [116.17876648821016, 39.73886314629711], [116.178675, 39.738867789940294], [116.17858351178984, 39.73886314629711], [116.17849358896832, 39.738849294821584], [116.17840677013986, 39.738826472516294], [116.17832454079867, 39.73879506987721], [116.17824830791157, 39.73875562421221], [116.17817937584442, 39.73870881044754], [116.17811892404397, 39.73865542957971], [116.17806798685731, 39.73859639497015], [116.17802743583383, 39.73853271671741], [116.17799796481275, 39.73846548437404], [116.17798007805143, 39.73839584830409], [116.17797408159734, 39.738325], [116.17798007805143, 39.73825415169592], [116.17799796481275, 39.73818451562597], [116.17802743583383, 39.7381172832826], [116.17806798685731, 39.738053605029855], [116.17811892404397, 39.7379945704203], [116.17817937584442, 39.737941189552465], [116.17824830791157, 39.737894375787796], [116.17832454079867, 39.73785493012279], [116.17840677013986, 39.73782352748371], [116.17849358896832, 39.73780070517842], [116.17858351178984, 39.73778685370289], [116.178675, 39.73778221005971], [116.17876648821016, 39.73778685370289], [116.17885641103167, 39.73780070517842], [116.17894322986014, 39.73782352748371], [116.17902545920133, 39.73785493012279], [116.17910169208842, 39.737894375787796], [116.17917062415557, 39.737941189552465], [116.17923107595603, 39.7379945704203], [116.17928201314268, 39.738053605029855], [116.17932256416617, 39.7381172832826], [116.17935203518725, 39.73818451562597], [116.17936992194856, 39.73825415169592], [116.17937591840266, 39.738325]], "lng": 116.178675, "lat": 39.738325, "note": "避让约束（示意范围）：实测北综合楼POI为圆心约60米缓冲，午间就餐人流密集，无人车绕行；半径为运营假设，可按现场调整。"}], "ride": {"matrix_points": ["驿站装载口", "1#研", "2#研", "1#本科", "2#本科", "3#本科", "4#本科"], "matrix": [[{"d": 0, "t": 0, "speed": null}, {"d": 84, "t": 1.4, "speed": 60}, {"d": 163, "t": 2.72, "speed": 60}, {"d": 223, "t": 3.72, "speed": 60}, {"d": 193, "t": 3.22, "speed": 60}, {"d": 239, "t": 3.98, "speed": 60}, {"d": 267, "t": 4.45, "speed": 60}], [{"d": 84, "t": 1.4, "speed": 60}, {"d": 0, "t": 0, "speed": null}, {"d": 78, "t": 2.6, "speed": 30}, {"d": 308, "t": 5.13, "speed": 60}, {"d": 278, "t": 4.63, "speed": 60}, {"d": 290, "t": 4.83, "speed": 60}, {"d": 318, "t": 5.3, "speed": 60}], [{"d": 163, "t": 2.72, "speed": 60}, {"d": 78, "t": 2.6, "speed": 30}, {"d": 0, "t": 0, "speed": null}, {"d": 326, "t": 5.43, "speed": 60}, {"d": 296, "t": 4.93, "speed": 60}, {"d": 300, "t": 5.0, "speed": 60}, {"d": 361, "t": 6.02, "speed": 60}], [{"d": 223, "t": 3.72, "speed": 60}, {"d": 308, "t": 5.13, "speed": 60}, {"d": 326, "t": 5.43, "speed": 60}, {"d": 0, "t": 0, "speed": null}, {"d": 29, "t": 0.97, "speed": 30}, {"d": 75, "t": 2.5, "speed": 30}, {"d": 119, "t": 3.97, "speed": 30}], [{"d": 193, "t": 3.22, "speed": 60}, {"d": 278, "t": 4.63, "speed": 60}, {"d": 296, "t": 4.93, "speed": 60}, {"d": 29, "t": 0.97, "speed": 30}, {"d": 0, "t": 0, "speed": null}, {"d": 45, "t": 1.5, "speed": 30}, {"d": 90, "t": 3.0, "speed": 30}], [{"d": 239, "t": 3.98, "speed": 60}, {"d": 290, "t": 4.83, "speed": 60}, {"d": 300, "t": 5.0, "speed": 60}, {"d": 75, "t": 2.5, "speed": 30}, {"d": 45, "t": 1.5, "speed": 30}, {"d": 0, "t": 0, "speed": null}, {"d": 44, "t": 1.47, "speed": 30}], [{"d": 267, "t": 4.45, "speed": 60}, {"d": 318, "t": 5.3, "speed": 60}, {"d": 361, "t": 6.02, "speed": 60}, {"d": 119, "t": 3.97, "speed": 30}, {"d": 90, "t": 3.0, "speed": 30}, {"d": 44, "t": 1.47, "speed": 30}, {"d": 0, "t": 0, "speed": null}]], "loops": {"west_f": {"seq": ["驿站装载口", "1#研", "2#研", "驿站装载口"], "legs": [{"from": "驿站装载口", "to": "1#研", "d": 84, "speed": 60, "t": 1.4}, {"from": "1#研", "to": "2#研", "d": 78, "speed": 30, "t": 2.6}, {"from": "2#研", "to": "驿站装载口", "d": 163, "speed": 60, "t": 2.72}], "dist_m": 325, "t_mixed": 6.72, "t_uniform60": 5.42}, "west_r": {"seq": ["驿站装载口", "2#研", "1#研", "驿站装载口"], "legs": [{"from": "驿站装载口", "to": "2#研", "d": 163, "speed": 60, "t": 2.72}, {"from": "2#研", "to": "1#研", "d": 78, "speed": 30, "t": 2.6}, {"from": "1#研", "to": "驿站装载口", "d": 84, "speed": 60, "t": 1.4}], "dist_m": 325, "t_mixed": 6.72, "t_uniform60": 5.42}, "east_f": {"seq": ["驿站装载口", "1#本科", "2#本科", "3#本科", "4#本科", "驿站装载口"], "legs": [{"from": "驿站装载口", "to": "1#本科", "d": 223, "speed": 60, "t": 3.72}, {"from": "1#本科", "to": "2#本科", "d": 29, "speed": 30, "t": 0.97}, {"from": "2#本科", "to": "3#本科", "d": 45, "speed": 30, "t": 1.5}, {"from": "3#本科", "to": "4#本科", "d": 44, "speed": 30, "t": 1.47}, {"from": "4#本科", "to": "驿站装载口", "d": 267, "speed": 60, "t": 4.45}], "dist_m": 608, "t_mixed": 12.1, "t_uniform60": 10.13}, "east_r": {"seq": ["驿站装载口", "4#本科", "3#本科", "2#本科", "1#本科", "驿站装载口"], "legs": [{"from": "驿站装载口", "to": "4#本科", "d": 267, "speed": 60, "t": 4.45}, {"from": "4#本科", "to": "3#本科", "d": 44, "speed": 30, "t": 1.47}, {"from": "3#本科", "to": "2#本科", "d": 45, "speed": 30, "t": 1.5}, {"from": "2#本科", "to": "1#本科", "d": 29, "speed": 30, "t": 0.97}, {"from": "1#本科", "to": "驿站装载口", "d": 223, "speed": 60, "t": 3.72}], "dist_m": 608, "t_mixed": 12.1, "t_uniform60": 10.13}, "east_alt": {"seq": ["驿站装载口", "2#本科", "1#本科", "3#本科", "4#本科", "驿站装载口"], "legs": [{"from": "驿站装载口", "to": "2#本科", "d": 193, "speed": 60, "t": 3.22}, {"from": "2#本科", "to": "1#本科", "d": 29, "speed": 30, "t": 0.97}, {"from": "1#本科", "to": "3#本科", "d": 75, "speed": 30, "t": 2.5}, {"from": "3#本科", "to": "4#本科", "d": 44, "speed": 30, "t": 1.47}, {"from": "4#本科", "to": "驿站装载口", "d": 267, "speed": 60, "t": 4.45}], "dist_m": 608, "t_mixed": 12.6, "t_uniform60": 10.13}}, "schedule": {"west": {"roundtrip_min": 44.7, "trips": 2.01, "cap_40": 81}, "east": {"roundtrip_min": 80.1, "trips": 1.12, "cap_40": 45}}, "new_capacity": {"peak_parcels": [1500.0, 3000.0], "peak_per_min": [16.7, 33.3], "counter_cap_peak": 120, "divert_2r5_40slots": 126, "divert_share_pct": [4.2, 8.4], "residual": [1374.0, 2874.0], "counters_needed": [11.4, 23.9]}, "assumptions": {"peak_share": 0.5, "peak_min": 90, "load_min": 8, "dwell_min": 15, "r5_slots": 40, "counter_sec": 45, "daily_low": 3000, "daily_high": 6000}}, "loadflow": {"load": {"avg_v_m3": 0.0197, "avg_w_kg": 2.75, "cap_vol_base": 237, "cap_kg_base": 290, "cap_vol_range": [198, 256], "binding": "体积约束为主（载重上限291件远大于体积上限）", "physical_range": [198, 256]}, "slots": {"30": {"eff_load_range": [30, 30], "binding": "格口"}, "40": {"eff_load_range": [40, 40], "binding": "格口"}, "80": {"eff_load_range": [80, 80], "binding": "格口"}}, "loops": {"west": {"seq": ["驿站装载口", "1#研", "2#研", "驿站装载口"], "dist_m": 325, "t_min": 6.72, "legs": [{"from": "驿站装载口", "to": "1#研", "d": 84, "t": 1.4}, {"from": "1#研", "to": "2#研", "d": 78, "t": 2.6}, {"from": "2#研", "to": "驿站装载口", "d": 163, "t": 2.72}]}, "east_orig": {"seq": ["驿站装载口", "1#本科", "2#本科", "3#本科", "4#本科", "驿站装载口"], "dist_m": 608, "t_min": 12.11, "legs": [{"from": "驿站装载口", "to": "1#本科", "d": 223, "t": 3.72}, {"from": "1#本科", "to": "2#本科", "d": 29, "t": 0.97}, {"from": "2#本科", "to": "3#本科", "d": 45, "t": 1.5}, {"from": "3#本科", "to": "4#本科", "d": 44, "t": 1.47}, {"from": "4#本科", "to": "驿站装载口", "d": 267, "t": 4.45}]}, "east_new": {"seq": ["驿站装载口", "2#本科", "1#本科", "3#本科", "4#本科", "驿站装载口"], "dist_m": 608, "t_min": 12.61, "legs": [{"from": "驿站装载口", "to": "2#本科", "d": 193, "t": 3.22}, {"from": "2#本科", "to": "1#本科", "d": 29, "t": 0.97}, {"from": "1#本科", "to": "3#本科", "d": 75, "t": 2.5}, {"from": "3#本科", "to": "4#本科", "d": 44, "t": 1.47}, {"from": "4#本科", "to": "驿站装载口", "d": 267, "t": 4.45}]}, "east_sweep": {"seq": ["驿站装载口", "2#本科", "3#本科", "4#本科", "1#本科", "驿站装载口"], "dist_m": 624, "t_min": 13.88, "legs": [{"from": "驿站装载口", "to": "2#本科", "d": 193, "t": 3.22}, {"from": "2#本科", "to": "3#本科", "d": 45, "t": 1.5}, {"from": "3#本科", "to": "4#本科", "d": 44, "t": 1.47}, {"from": "4#本科", "to": "1#本科", "d": 119, "t": 3.97}, {"from": "1#本科", "to": "驿站装载口", "d": 223, "t": 3.72}]}}, "sched": {"west": {"rt": 44.7, "trips_cont": 2.01, "trips_int": 2}, "east_orig": {"rt": 80.1, "trips_cont": 1.12, "trips_int": 1}, "east_new": {"rt": 80.6, "trips_cont": 1.12, "trips_int": 1}}, "flow": {"30_int": {"divert": [90, 90], "share_at_6000": [3.0, 3.0], "share_at_3000": [6.0, 6.0]}, "30_cont": {"divert": [94, 94], "share_at_6000": [3.1, 3.1], "share_at_3000": [6.3, 6.3]}, "40_int": {"divert": [120, 120], "share_at_6000": [4.0, 4.0], "share_at_3000": [8.0, 8.0]}, "40_cont": {"divert": [125, 125], "share_at_6000": [4.2, 4.2], "share_at_3000": [8.4, 8.4]}, "80_int": {"divert": [240, 240], "share_at_6000": [8.0, 8.0], "share_at_3000": [16.0, 16.0]}, "80_cont": {"divert": [251, 251], "share_at_6000": [8.4, 8.4], "share_at_3000": [16.7, 16.7]}}, "config_table": [{"daily": 2000, "peak": 1000, "per_min": 11.1, "divert_2r5_40": 120, "counters_only": 7.3, "mix_self70": {"self_lanes": 1.4, "counters": 2.2}}, {"daily": 3000, "peak": 1500, "per_min": 16.7, "divert_2r5_40": 120, "counters_only": 11.5, "mix_self70": {"self_lanes": 2.1, "counters": 3.5}}, {"daily": 4500, "peak": 2250, "per_min": 25.0, "divert_2r5_40": 120, "counters_only": 17.8, "mix_self70": {"self_lanes": 3.3, "counters": 5.3}}, {"daily": 6000, "peak": 3000, "per_min": 33.3, "divert_2r5_40": 120, "counters_only": 24.0, "mix_self70": {"self_lanes": 4.5, "counters": 7.2}}, {"daily": 8000, "peak": 4000, "per_min": 44.4, "divert_2r5_40": 120, "counters_only": 32.3, "mix_self70": {"self_lanes": 6.0, "counters": 9.7}}, {"daily": 10000, "peak": 5000, "per_min": 55.6, "divert_2r5_40": 120, "counters_only": 40.7, "mix_self70": {"self_lanes": 7.6, "counters": 12.2}}], "conclusion": {"40": {"max_divert": 120, "share_6000": 4.0, "share_3000": 8.0}, "80": {"max_divert": 240, "share_6000": 8.0, "share_3000": 16.0}}, "assumptions": {"vol_m3": 5.5, "kg": 800, "util": 0.85, "mix": "小50%/中35%/大15%", "weights_kg": [1, 3, 8], "load_min": 8, "dwell_min": 15, "counter_sec": 45, "self_sec": 12, "self_share": 0.7}}, "schedcost": {"schedule": {"west": {"trips_total": 20, "trips_peak": 2, "trips_eve": 2, "last_return": "20:42", "buffer_min": 17.9, "drive_min": 134.0, "off_rt": 30.7, "timeline": [{"tag": "平峰", "start": "08:00", "end": "08:30"}, {"tag": "平峰", "start": "08:30", "end": "09:01"}, {"tag": "平峰", "start": "09:01", "end": "09:32"}, {"tag": "平峰", "start": "09:52", "end": "10:22"}, {"tag": "平峰", "start": "10:22", "end": "10:53"}, {"tag": "平峰", "start": "10:53", "end": "11:24"}, {"tag": "午高峰", "start": "11:30", "end": "12:14"}, {"tag": "午高峰", "start": "12:14", "end": "12:59"}, {"tag": "平峰", "start": "13:10", "end": "13:40"}, {"tag": "平峰", "start": "13:40", "end": "14:11"}, {"tag": "平峰", "start": "14:11", "end": "14:42"}, {"tag": "平峰", "start": "15:02", "end": "15:32"}, {"tag": "平峰", "start": "15:32", "end": "16:03"}, {"tag": "平峰", "start": "16:03", "end": "16:34"}, {"tag": "平峰", "start": "16:54", "end": "17:24"}, {"tag": "晚高峰", "start": "17:30", "end": "18:14"}, {"tag": "晚高峰", "start": "18:14", "end": "18:59"}, {"tag": "平峰收尾", "start": "19:10", "end": "19:40"}, {"tag": "平峰收尾", "start": "19:40", "end": "20:11"}, {"tag": "平峰收尾", "start": "20:11", "end": "20:42"}]}, "east": {"trips_total": 11, "trips_peak": 1, "trips_eve": 1, "last_return": "20:07", "buffer_min": 52.9, "drive_min": 133.1, "off_rt": 52.1, "timeline": [{"tag": "平峰", "start": "08:00", "end": "08:52"}, {"tag": "平峰", "start": "08:52", "end": "09:44"}, {"tag": "平峰", "start": "09:44", "end": "10:36"}, {"tag": "平峰", "start": "10:36", "end": "11:28"}, {"tag": "午高峰", "start": "11:30", "end": "12:50"}, {"tag": "平峰", "start": "13:00", "end": "13:52"}, {"tag": "平峰", "start": "13:52", "end": "14:44"}, {"tag": "平峰", "start": "14:44", "end": "15:36"}, {"tag": "平峰", "start": "15:56", "end": "16:48"}, {"tag": "晚高峰", "start": "17:30", "end": "18:50"}, {"tag": "平峰收尾", "start": "19:15", "end": "20:07"}]}, "charging": "白天每3趟快充20分钟（约补60分钟续航，1:3假设）；21:00收班后夜间谷电慢充至满电，次日08:00满电发车。行驶时间西约134分钟/东约133分钟，均远低于8小时续航假设，电量可行。"}, "cost": {"ugv": {"monthly": 17400, "parcels_day": 1054, "unit_yuan": 0.55, "guard_month": 9000}, "labor": {"monthly": 27200, "parcels_day": 600, "unit_yuan": 1.511}, "user_bench": {"ugv_unit": 0.16, "labor_unit": 0.31, "note": "用户基准口径，未计两端装卸"}, "note": "两端装卸（驿站装车/楼下交付）未计入；安全员25元/时×6时×2人、人工150件/日、装载率85%为假设"}, "marginal": {"third_car": {"add_month": 4200, "trips_day": 18, "slots": 80, "parcels_day": 1224, "unit_yuan": 0.1144, "peak_add": 160}, "lane": {"month_per_lane": 1000, "cap_peak_day": 450.0, "unit_yuan_peak": 0.0741, "lanes_for_same_budget": 4.2, "peak_add_same_budget": 1890}, "third_car_unit_peak": 0.875, "verdict": "按午高峰边际口径：第3台车增量160件/午峰、单位成本0.88元/件；等额4200元≈4.2条自助道增量约1890件/午峰、单位成本0.074元/件——自助道单位分流成本约为第3台车的1/12，验证扩容优先级第1层。"}, "elastic": {"rows": [{"daily": 2000, "lanes": 2, "counters": 3, "cars": 2, "monthly_yuan": 39800, "unit_yuan": 0.663, "note": ""}, {"daily": 3000, "lanes": 3, "counters": 4, "cars": 2, "monthly_yuan": 47600, "unit_yuan": 0.529, "note": ""}, {"daily": 4500, "lanes": 4, "counters": 6, "cars": 2, "monthly_yuan": 62200, "unit_yuan": 0.461, "note": "当前档位"}, {"daily": 6000, "lanes": 5, "counters": 8, "cars": 2, "monthly_yuan": 76800, "unit_yuan": 0.427, "note": ""}, {"daily": 8000, "lanes": 7, "counters": 10, "cars": 2, "monthly_yuan": 92400, "unit_yuan": 0.385, "note": "需叠加临时自提点+分时预约压高峰，纯窗口方案场地不可行"}, {"daily": 10000, "lanes": 8, "counters": 13, "cars": 2, "monthly_yuan": 113800, "unit_yuan": 0.379, "note": "需叠加临时自提点+分时预约压高峰，纯窗口方案场地不可行"}], "cost_assumptions": {"lane_month": 1000, "lane_split": "造价2.5万/条3年折旧约694元＋运维306元", "counter_month": 6800, "car_month": 4200, "guards_month": 9000, "guards_note": "安全员2名兼职×4500元/月=9000元/月，已含于车部分17400，与第①节口径一致，不重复计入"}}}, "singlecar": {"peak_struct": {"A_serial": {"seq": ["驿站装载口", "1#研", "2#研", "1#本科", "2#本科", "3#本科", "4#本科", "驿站装载口"], "dist_m": 873, "drive_min": 17.82, "roundtrip_min": 115.8, "trips_cont": 0.78, "trips_int": 0, "divert_int": 0, "divert_cont": 31, "grad_cover": "6站全覆盖但仅1趟", "deadhead": {"leg": "2#研→1#本科", "d": 326, "t": 5.43}, "cover_ratio": {"grad": "1趟×40件按55%配载≈22件", "ug": "≈18件"}}, "B_alt": {"west_trips": 2, "east_trips_peak": 0, "used_min": 89.4, "divert_int": 80, "grad_cover": "研宿2趟×40=80件全投研宿", "ug_cover": "高峰0件，东线延至平峰", "deadhead": {"leg": "2#研→装载口(回仓,含于循环)", "d": 163, "t": 2.72}, "note": "西1趟+东1趟=124.8分钟>90不可行；交替跑在90分钟窗口内退化为纯西线2趟，东线班次后移"}}, "cut": {"daily": 4500, "grad_peak": 1350, "ug_peak": 900, "B_grad_cover_pct": 5.9, "B_ug_peak_cover": 0, "single_west_day": 12, "single_east_day": 4, "single_ug_cap_day": 136, "ug_daily": 1800, "ug_uncovered_day": 1664, "ug_peak_backlog": 900, "two_east_day": 11, "two_ug_cap_day": 374, "east_trips_lost": 7, "verdict": "保研宿舍东线成立：研宿贡献约74%且距驿站84–163米（步行路网折线；旧直线82–124米）——步行替代成本最低但件量最大；本科40%件量距193–267米（步行路网折线；旧直线177–217米）步行5分钟内可自提兜底；单车砍东线7趟/日，本科日覆盖能力从374件降至136件，日缺口1664件（确认前45%口径1889件）回落驿站自提。S级分级被资源受限优化结果反向证实，7/8号楼归属确认后进一步强化。", "legacy_55_45": {"ug_daily": 2025, "ug_uncovered_day": 1889, "ug_peak": 1012, "grad_peak": 1238, "verdict": "【旧55/45口径·已被60/40替代，仅留追溯】保研宿舍东线成立：研宿贡献69%且距驿站82-124米（步行替代成本最低但件量最大），本科45%件量距177-217米步行5分钟内可自提兜底；单车砍东线7趟/日，本科日覆盖能力从374件降至136件，缺口约1889件回落到站自提（本科步行均距192米可承受）；若反过来保东线，研宿1238件高峰滞留将挤爆门口排队——S级优先不变。"}, "grad_share": 0.6, "ug_share": 0.4, "confirm_note": "7/8号楼（14层约1400人）经运营方确认归属研宿，权重55/45→60/40；排班/成本/趟次零修正（车辆线路与趟次不随件量权重变化）"}, "cost_single": {"guard_1v1_fill85": {"monthly": 8700, "parcels_day": 544, "unit": 0.533}, "guard_1v1_fill70": {"monthly": 8700, "parcels_day": 448, "unit": 0.647}, "guard_1v2_fill85": {"monthly": 6450, "parcels_day": 544, "unit": 0.395}, "guard_1v2_fill70": {"monthly": 6450, "parcels_day": 448, "unit": 0.48}}, "single_trips_day": 16, "compare": {"rows": [{"metric": "月成本", "single_1v1": "8700元", "single_1v2": "6450元", "double": "17400元"}, {"metric": "高峰分流(午峰)", "single_1v1": "80件(全研宿)", "single_1v2": "80件(全研宿)", "double": "120件(研80+本40)"}, {"metric": "覆盖结构", "single_1v1": "研宿2趟+东线4趟/日，本科高峰0覆盖", "single_1v2": "同左", "double": "研宿20趟+东线11趟/日，两组团高峰均覆盖"}, {"metric": "单件成本(装载率85%)", "single_1v1": "0.533元", "single_1v2": "0.395元", "double": "0.55元"}], "decision": "合同下限1台为保底方案：月省8700-10950元，保住S级研宿削峰（贡献69%），代价是本科高峰0覆盖、日覆盖缺口约1889件回落到站自提（步行均距192米可承受）；2台为推荐方案：本科高峰有40件即时覆盖、东线11趟全天巡回，单件0.55元且两组团体验均衡。若预算受限先签1台，观察2周研宿削峰效果与本科到站排队，再决定是否补第2台——优先于第3台车与80格口升级。", "grade_check": "轮2需求分级在资源受限下依然成立：单车最优解=纯西线2趟（B结构），研宿S级优先级不变；串跑A结构115.8分钟塞不进90分钟窗口，即使平峰串跑也因6站驻点90分钟摊薄单站服务密度，不如分线。"}, "assumptions": {"slots": 40, "fill": 0.85, "load_min": 8, "dwell_peak": 15, "dwell_off": 8, "car_month": 4200, "guard_1v1": 4500, "guard_1v2": 2250, "days": 30}}, "remeasure": {"legs": {"L_b1": {"d": 223, "note": "装载口→1#本科"}, "L_b2": {"d": 193, "note": "装载口→2#本科"}, "L_g1": {"d": 84, "note": "装载口→1#研"}, "L_g2": {"d": 163, "note": "装载口→2#研"}, "g2_L": {"d": 163, "note": "2#研→装载口（返程实测）"}, "g1_L": {"d": 84, "note": "1#研→装载口（返程实测）"}, "g1_g2": {"d": 78, "note": "1#研→2#研（组团内步行优先）"}, "b1_b2": {"d": 29, "note": "1#→2#本科（步行优先）"}, "b2_b3": {"d": 45, "note": "2#→3#本科（步行优先）"}, "b3_b4": {"d": 44, "note": "3#→4#本科（步行优先）"}, "b4_L": {"d": 267, "note": "4#本科→装载口（返程实测）"}}, "west": {"dist_m": 325, "drive_min": 6.72, "rt_min": 44.7, "return_same": true, "return_dist": 163}, "east": {"dist_m": 608, "drive_min": 12.1, "rt_min": 80.1, "return_dist": 267, "breakdown": "223(装载口→1#本科) + 29 + 45 + 44(楼间步行优先) + 267(4#本科返程) = 608米"}, "verdict": {"matrix_223_193": "正确：本轮步行模式路网折线复测223/193米，与轮4矩阵一致", "report_177_217": "口径错误：旧直线口径177–217米为驿站原点至楼栋示意中心的直线距离，非路网步行；报告③节已按本轮重测更正为路网口径（本科193–267米、研宿84–163米）", "closure": "西线闭环325米闭合（84+78+163，返程与去程同路同距，双向实测）；44.7分钟循环不变；东线608米闭合，80.1分钟不变"}, "caliber": "全部重测值口径：步行模式路网折线（高德路径规划）；楼间段步行优先30米/分钟，主干60米/分钟", "bidirectional_supplement": {"g2_g1": 78, "b2_b1": 29, "b3_b2": 45, "b4_b3": 44, "b1_L": 222, "b2_L": 193, "b3_L": 239, "L_b3": 239, "L_b4": 267, "note": "全链自查补测：楼间段与返仓段返程双向实测。1#本科返程222米与去程223米差1米（高德路网双向返回差异），闭环里程采用去程实测223米口径并显式标注；其余各段双向同距。"}}, "stats": {"dormBuilt": 6, "dormPlanned": 4, "maxDormDist": 217, "minDormDist": 82, "maxPlanDist": 281, "northGateDist": 43, "lockerDist": 296}};
+</script>
+<script>
+window._AMapSecurityConfig = { securityJsCode: '86012cae8f3b8c9fa4295d127016da8b' };
+</script>
+<script>
+// Inline before requesting the SDK. Does not create maps or relax iframe isolation.
+function createMapStartup({ mask, status, timeoutMs = 25000 }) {
+  if (!mask || !status) throw new Error('地图加载状态容器不存在');
+  let phase = 'loading';
+  const timer = setTimeout(() => fail(new Error('地图初始化超时，请检查网络后重试。')), timeoutMs);
+  mask.dataset.state = phase;
+  mask.setAttribute('role', 'status');
+  status.textContent = '正在加载地图与业务数据…';
+
+  function fail(error) {
+    if (phase === 'failed' || phase === 'disposed') return;
+    phase = 'failed';
+    clearTimeout(timer);
+    const message = String(error && error.message ? error.message : error)
+      .replace(/https?:\/\/[^\s]+/gi, '[资源地址已隐藏]')
+      .replace(/((?:key|skey|token|securityJsCode)\s*[:=]\s*)[^\s,;&]+/gi, '$1[已隐藏]')
+      .slice(0, 300);
+    const text = document.createElement('div');
+    text.textContent = '地图初始化失败：' + message;
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn';
+    retry.textContent = '重新加载';
+    retry.addEventListener('click', () => location.reload());
+    mask.replaceChildren(text, retry);
+    mask.dataset.state = phase;
+    mask.style.display = 'flex';
+    mask.setAttribute('role', 'alert');
+    status.textContent = '地图加载失败；已取得的数据保留，请重试。';
+  }
+
+  return {
+    fail,
+    isFailed: () => phase === 'failed' || phase === 'disposed',
+    ready(message) {
+      if (phase !== 'loading') return;
+      phase = 'ready';
+      clearTimeout(timer);
+      mask.dataset.state = phase;
+      mask.style.display = 'none';
+      status.textContent = message;
+    },
+    dispose() {
+      phase = 'disposed';
+      clearTimeout(timer);
+    },
+  };
+}
+
+</script>
+<script>
+// Inline in generated pages. Owns mounting and filtering of a fixed overlay set.
+// Counts describe mounted objects and the applied filter, not pixels in the viewport.
+// onChange(counts) runs synchronously during construction, before this function
+// returns. Use counts in that callback; the caller's layer variable is not set yet.
+function createMapOverlayLayer({ map, entries, expectedCount = (entries ? entries.length : undefined),
+  visible = true, filter = () => true, onChange = () => {} }) {
+  if (!Array.isArray(entries) || !Number.isInteger(expectedCount) || expectedCount < 0
+      || entries.length !== expectedCount) {
+    throw new Error('业务图层对象数量与有效数据数量不一致');
+  }
+  if (typeof filter !== 'function' || typeof onChange !== 'function') {
+    throw new Error('业务图层筛选和状态回调必须是函数');
+  }
+  const rows = entries.map(entry => ({ ...entry, id: String(entry.id == null ? '' : entry.id) }));
+  if (rows.some(row => !row.id.trim() || !row.overlay
+      || typeof row.overlay.getMap !== 'function')
+      || new Set(rows.map(row => row.id)).size !== rows.length
+      || new Set(rows.map(row => row.overlay)).size !== rows.length) {
+    throw new Error('业务图层需要唯一要素 ID 和独立的 JSAPI 覆盖物');
+  }
+
+  const group = new AMap.OverlayGroup(rows.map(row => row.overlay));
+  const defaults = { enabled: Boolean(visible), filter };
+  let state = { ...defaults };
+  let shown = new Set();
+  let disposed = false;
+
+  function stats() {
+    const mounted = disposed ? [] : rows.filter(row => row.overlay.getMap() === map);
+    return { total: expectedCount, mounted: mounted.length,
+      visible: mounted.filter(row => shown.has(row.id)).length,
+      enabled: !disposed && state.enabled };
+  }
+
+  function apply(next) {
+    if (disposed) throw new Error('业务图层已销毁');
+    if (typeof next.filter !== 'function') throw new Error('业务图层筛选必须是函数');
+    const mounted = stats().mounted;
+    if (mounted !== expectedCount) {
+      throw new Error('业务图层挂载不完整：' + mounted + '/' + expectedCount);
+    }
+    // Resolve the complete predicate first: a bad filter must not partially hide rows.
+    const decisions = rows.map(row => next.enabled && Boolean(next.filter(row.data)));
+    rows.forEach((row, index) => {
+      if (decisions[index]) row.overlay.show();
+      else row.overlay.hide();
+    });
+    state = next;
+    shown = new Set(rows.filter((row, index) => decisions[index]).map(row => row.id));
+    const counts = stats();
+    onChange(counts);
+    return counts;
+  }
+
+  try {
+    map.add(group);
+    apply(state); // Reject silent SDK mounting failures before the page reports ready.
+  } catch (error) {
+    map.remove(group);
+    throw error;
+  }
+
+  return {
+    stats,
+    setVisible(enabled) { return apply({ ...state, enabled: Boolean(enabled) }); },
+    setFilter(predicate) { return apply({ ...state, filter: predicate }); },
+    reset() { return apply({ ...defaults }); },
+    dispose() {
+      if (disposed) return;
+      map.remove(group);
+      disposed = true;
+      shown.clear();
+      onChange(stats());
+    },
+  };
+}
+
+</script>
+<script src="https://webapi.amap.com/loader.js"></script>
+<script>
+(function () {
+  'use strict';
+  var D = window.__CAMPUS_DATA__;
+  var startup = createMapStartup({
+    mask: document.getElementById('load-mask'),
+    status: document.getElementById('load-status')
+  });
+  var statusBar = document.getElementById('status-bar');
+  var map = null, infoOwners = [], layers = {}, counts = {};
+  var selectedId = null, highlight = null;
+  var overlayClickPending = false, overlayClickTimer = null;
+  var disposed = false;
+
+  // ---------- 详情 ----------
+  var detailEl = document.getElementById('detail');
+  function showDetail(f, kindLabel) {
+    document.getElementById('detail-title').textContent = f.name;
+    document.getElementById('detail-tag').textContent = kindLabel + ' · ' + f.cat;
+    document.getElementById('detail-note').textContent = f.note || '';
+    detailEl.hidden = false;
+  }
+  function clearSelection() {
+    selectedId = null;
+    detailEl.hidden = true;
+    if (highlight && map) { map.remove(highlight); highlight = null; }
+  }
+  document.getElementById('detail-close').addEventListener('click', clearSelection);
+
+  function makeHighlight(AMap, f) {
+    if (highlight) { map.remove(highlight); highlight = null; }
+    if (f.poly) {
+      highlight = new AMap.Polygon({ path: f.poly, strokeColor: '#e53e3e', strokeWeight: 3,
+        strokeStyle: 'solid', fillColor: '#e53e3e', fillOpacity: 0.12, bubble: true, zIndex: 120 });
+    } else {
+      highlight = new AMap.CircleMarker({ center: [f.lng, f.lat], radius: 14, strokeColor: '#e53e3e',
+        strokeWeight: 3, fillColor: '#e53e3e', fillOpacity: 0.12, bubble: true, zIndex: 120 });
+    }
+    map.add(highlight);
+  }
+
+  function onFeatureClick(AMap, f, kindLabel) {
+    if (MapTools.isMeasuring(map)) return;
+    overlayClickPending = true;
+    clearTimeout(overlayClickTimer);
+    overlayClickTimer = setTimeout(function () { overlayClickPending = false; }, 0);
+    selectedId = f.id;
+    makeHighlight(AMap, f);
+    showDetail(f, kindLabel);
+  }
+
+  // ---------- 覆盖物构造 ----------
+  function markerOverlay(AMap, f, color, cls, kindLabel) {
+    var el = document.createElement('div');
+    el.className = 'mk' + (cls ? ' ' + cls : '');
+    var pin = document.createElement('span');
+    pin.className = 'pin'; pin.style.background = color;
+    var lbl = document.createElement('span');
+    lbl.className = 'lbl'; lbl.textContent = f.name;
+    el.appendChild(pin); el.appendChild(lbl);
+    var m = new AMap.Marker({ position: [f.lng, f.lat], content: el, anchor: 'center',
+      bubble: true, zIndex: 60, offset: new AMap.Pixel(0, 0) });
+    m.on('click', function () { onFeatureClick(AMap, f, kindLabel); });
+    return m;
+  }
+  function polyOverlay(AMap, f, stroke, fill, dashed, kindLabel, labelCls) {
+    var pg = new AMap.Polygon({ path: f.poly, strokeColor: stroke, strokeWeight: 2,
+      strokeStyle: dashed ? 'dashed' : 'solid', fillColor: fill, fillOpacity: 0.35,
+      bubble: true, zIndex: 40 });
+    pg.on('click', function () { onFeatureClick(AMap, f, kindLabel); });
+    var labelText = f.name + (f.dist_m != null ? ' · 距驿站' + f.dist_m + 'm' : '');
+    var isPlan = !!f.planned;
+    var t = new AMap.Text({ text: labelText, position: [f.lng, f.lat], anchor: 'center',
+      bubble: true, zIndex: 55, style: { 'background-color': isPlan ? 'rgba(240,253,244,.94)' : 'rgba(255,251,235,.92)',
+        'border': '1px dashed ' + stroke, 'border-radius': '4px', 'color': isPlan ? '#166534' : '#5b4a00',
+        'font-size': '11px', 'padding': '1px 5px', 'white-space': 'nowrap' } });
+    t.on('click', function () { onFeatureClick(AMap, f, kindLabel); });
+    return [pg, t];
+  }
+
+  // ---------- 汇总计数 ----------
+  function renderCounts() {
+    var ids = ['campus', 'measured', 'dorms', 'planned', 'othersch', 'gates', 'station', 'roads', 'roadssch', 'avoid', 'ugv', 'external'];
+    ids.forEach(function (k) {
+      var c = counts[k], el = document.getElementById('cnt-' + k);
+      el.textContent = c ? (c.mounted + '/' + c.total + ' · 显示' + c.visible) : '初始化中';
+    });
+  }
+  function setCount(key, c) { counts[key] = c; renderCounts(); }
+
+  // 各图层要素登记、当前筛选谓词与可见集合（用于选中失效判断）
+  var visibleSets = {}, layerFilters = {};
+  function noteVisible(key, entries, c) {
+    var pred = layerFilters[key] || function () { return true; };
+    var set = new Set();
+    if (c.enabled) {
+      entries.forEach(function (en) {
+        if (pred(en.data)) set.add(String(en.id).replace(/:label$/, ''));
+      });
+    }
+    visibleSets[key] = set;
+  }
+
+  // ---------- 主流程 ----------
+  function waitForBaseMap(m) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var t = setTimeout(function () { if (!done) { done = true; reject(new Error('底图加载超时')); } }, 20000);
+      m.on('complete', function () { if (!done) { done = true; clearTimeout(t); resolve(); } });
+    });
+  }
+
+  AMapLoader.load({ key: 'b7daf2689af1fc4b22681749b3d78610', version: '2.0', plugins: ['AMap.Scale'] })
+    .then(function (AMap) {
+      if (disposed || startup.isFailed()) return;
+      map = new AMap.Map('map', {
+        showOversea: true, viewMode: '3D', pitch: 0, rotation: 0,
+        zoom: 16.6, center: D.campus.center, mapStyle: 'amap://styles/whitesmoke'
+      });
+      HTMLTheme.bindMap(map);
+      MapTools.bind(map, { viewMode: '3D' });
+      map.addControl(new AMap.Scale());
+      map.on('click', function (e) {
+        if (MapTools.isMeasuring(map) || overlayClickPending) return;
+        if (!e.target || e.target === map) clearSelection();
+      });
+
+      var baseReady = waitForBaseMap(map);
+
+      // 校区边界
+      var campusFeature = { id: 'campus-aoi', name: D.campus.name, cat: '校区AOI',
+        lng: D.campus.center[0], lat: D.campus.center[1], poly: D.campus.poly,
+        note: '高德AOI实测边界，面积约' + (D.campus.area_m2 / 10000).toFixed(1) + '万㎡。北临高教园一号路，东临长于大街，南临文昌西路。' };
+      var campusPoly = new AMap.Polygon({ path: D.campus.poly, strokeColor: '#2b6cb0',
+        strokeWeight: 2.5, fillColor: '#2b6cb0', fillOpacity: 0.06, bubble: true, zIndex: 10 });
+      campusPoly.on('click', function () { onFeatureClick(AMap, campusFeature, '实测'); });
+      layers.campus = createMapOverlayLayer({ map: map,
+        entries: [{ id: 'campus-aoi', data: campusFeature, overlay: campusPoly }], expectedCount: 1,
+        onChange: function (c) { setCount('campus', c); noteVisible('campus', [{ id: 'campus-aoi', data: campusFeature }], c); dropHiddenSelection(); } });
+
+      // 实测设施
+      var measuredEntries = D.measured.map(function (f) {
+        var color = f.cat === '快递锚点' ? '#dd6b20' : (f.cat === '校门' ? '#0a8f4d' : '#2b6cb0');
+        return { id: f.id, data: f, overlay: markerOverlay(AMap, f, color, '', f.src === 'poi' ? '实测POI' : '锚点定位') };
+      });
+      layers.measured = createMapOverlayLayer({ map: map, entries: measuredEntries,
+        expectedCount: measuredEntries.length,
+        onChange: function (c) { setCount('measured', c); noteVisible('measured', measuredEntries, c); dropHiddenSelection(); } });
+
+      // 宿舍组团（总平图校准示意）与规划楼（绿虚线）分图层
+      var dormPolys = D.schematicPolys.filter(function (f) { return f.cat.indexOf('宿舍') === 0 && !f.planned; });
+      var planPolys = D.schematicPolys.filter(function (f) { return f.cat.indexOf('宿舍') === 0 && f.planned; });
+      var dormEntries = [];
+      dormPolys.forEach(function (f) {
+        var ovs = polyOverlay(AMap, f, '#c9a227', '#e9d8a6', true, '示意');
+        dormEntries.push({ id: f.id, data: f, overlay: ovs[0] });
+        dormEntries.push({ id: f.id + ':label', data: f, overlay: ovs[1] });
+      });
+      layers.dorms = createMapOverlayLayer({ map: map, entries: dormEntries,
+        expectedCount: dormEntries.length,
+        onChange: function (c) { setCount('dorms', c); noteVisible('dorms', dormEntries, c); dropHiddenSelection(); } });
+      var planEntries = [];
+      planPolys.forEach(function (f) {
+        var ovs = polyOverlay(AMap, f, '#16a34a', '#bbf7d0', true, '规划');
+        planEntries.push({ id: f.id, data: f, overlay: ovs[0] });
+        planEntries.push({ id: f.id + ':label', data: f, overlay: ovs[1] });
+      });
+      layers.planned = createMapOverlayLayer({ map: map, entries: planEntries,
+        expectedCount: planEntries.length,
+        onChange: function (c) { setCount('planned', c); noteVisible('planned', planEntries, c); dropHiddenSelection(); } });
+
+      // 其它示意面（气膜馆、南综合楼）
+      var otherPolys = D.schematicPolys.filter(function (f) { return f.cat.indexOf('宿舍') !== 0; });
+      var otherEntries = [];
+      otherPolys.forEach(function (f) {
+        var ovs = polyOverlay(AMap, f, '#7a5b00', '#d6c28a', true, '示意');
+        otherEntries.push({ id: f.id, data: f, overlay: ovs[0] });
+        otherEntries.push({ id: f.id + ':label', data: f, overlay: ovs[1] });
+      });
+      // 示意点：南/东门归 gates；下沉广场归 othersch
+      var plazaPts = D.schematicPoints.filter(function (f) { return f.cat.indexOf('校门') !== 0; });
+      plazaPts.forEach(function (f) {
+        otherEntries.push({ id: f.id, data: f, overlay: markerOverlay(AMap, f, '#c9a227', 'sch', '示意') });
+      });
+      layers.othersch = createMapOverlayLayer({ map: map, entries: otherEntries,
+        expectedCount: otherEntries.length,
+        onChange: function (c) { setCount('othersch', c); noteVisible('othersch', otherEntries, c); dropHiddenSelection(); } });
+
+      // 校门（东门/南门示意）
+      var gatePts = D.schematicPoints.filter(function (f) { return f.cat.indexOf('校门') === 0; });
+      var gateEntries = gatePts.map(function (f) {
+        return { id: f.id, data: f, overlay: markerOverlay(AMap, f, '#0a8f4d', 'sch', '示意') };
+      });
+      layers.gates = createMapOverlayLayer({ map: map, entries: gateEntries,
+        expectedCount: gateEntries.length,
+        onChange: function (c) { setCount('gates', c); noteVisible('gates', gateEntries, c); dropHiddenSelection(); } });
+
+      // 驿站官方POI（蓝色实块）＋直线距离圈
+      var st = D.station;
+      var stEntries = [];
+      D.walkRings.forEach(function (r) {
+        var ringF = { id: r.id, name: '驿站直线' + r.r + '米圈', cat: '驿站距离圈',
+          lng: st.lng, lat: st.lat, poly: r.poly,
+          note: '以官方驿站POI为圆心的' + r.r + '米直线距离圈（非路网步行距离），用于评估宿舍覆盖。' };
+        var ov = new AMap.Polygon({ path: r.poly, strokeColor: '#1d4ed8', strokeWeight: 1.5,
+          strokeStyle: 'dashed', fillColor: '#1d4ed8', fillOpacity: 0.03, bubble: true, zIndex: 20 });
+        ov.on('click', function () { onFeatureClick(AMap, ringF, '分析圈'); });
+        stEntries.push({ id: r.id, data: ringF, overlay: ov });
+      });
+      var stPoly = new AMap.Polygon({ path: st.poly, strokeColor: '#1d4ed8', strokeWeight: 3,
+        strokeStyle: 'solid', fillColor: '#1d4ed8', fillOpacity: 0.6, bubble: true, zIndex: 80 });
+      stPoly.on('click', function () { onFeatureClick(AMap, st, '官方POI'); });
+      stEntries.push({ id: st.id, data: st, overlay: stPoly });
+      var stLabelFeature = { id: st.id, name: st.label, cat: st.cat, lng: st.lng, lat: st.lat, note: st.note };
+      stEntries.push({ id: st.id + ':label', data: st, overlay: markerOverlay(AMap, stLabelFeature, '#1d4ed8', 'station', '官方POI') });
+      layers.station = createMapOverlayLayer({ map: map, entries: stEntries,
+        expectedCount: stEntries.length,
+        onChange: function (c) { setCount('station', c); noteVisible('station', stEntries, c); dropHiddenSelection(); } });
+
+      // 校外参照
+      var extEntries = D.external.map(function (f) {
+        return { id: f.id, data: f, overlay: markerOverlay(AMap, f, '#6b7280', '', '实测POI（校外）') };
+      });
+      layers.external = createMapOverlayLayer({ map: map, entries: extEntries,
+        expectedCount: extEntries.length,
+        onChange: function (c) { setCount('external', c); noteVisible('external', extEntries, c); dropHiddenSelection(); } });
+
+      // ---------- 道路网络 / 避让区 / 无人车路线 ----------
+      function lineOverlay(AMap, f, color, dashed, weight, kindLabel, z) {
+        var pl = new AMap.Polyline({ path: f.polyline, strokeColor: color, strokeWeight: weight,
+          strokeStyle: dashed ? 'dashed' : 'solid', strokeOpacity: 0.9, bubble: true, zIndex: z,
+          lineJoin: 'round', lineCap: 'round' });
+        pl.on('click', function () { onFeatureClick(AMap, f, kindLabel); });
+        return pl;
+      }
+      var roadEntries = D.roadsMeasured.map(function (f) {
+        var color = f.group === 'gate' ? '#dd6b20' : '#0f766e';
+        var lf = { id: f.id, name: f.name, cat: '校内道路·实测', lng: f.polyline[0][0], lat: f.polyline[0][1], note: f.note };
+        return { id: f.id, data: lf, overlay: lineOverlay(AMap, f, color, false, f.group === 'gate' ? 3 : 4, '实测路段', 30) };
+      });
+      layers.roads = createMapOverlayLayer({ map: map, entries: roadEntries,
+        expectedCount: roadEntries.length,
+        onChange: function (c) { setCount('roads', c); noteVisible('roads', roadEntries, c); dropHiddenSelection(); } });
+      var roadSchEntries = D.roadsSchematic.map(function (f) {
+        var lf = { id: f.id, name: f.name + '（待现场核实）', cat: '道路·示意连接', lng: f.polyline[0][0], lat: f.polyline[0][1], note: f.note };
+        return { id: f.id, data: lf, overlay: lineOverlay(AMap, f, '#0f766e', true, 2.5, '示意路段', 28) };
+      });
+      layers.roadssch = createMapOverlayLayer({ map: map, entries: roadSchEntries,
+        expectedCount: roadSchEntries.length,
+        onChange: function (c) { setCount('roadssch', c); noteVisible('roadssch', roadSchEntries, c); dropHiddenSelection(); } });
+      var avoidEntries = [];
+      D.avoidZones.forEach(function (z) {
+        var zf = { id: z.id, name: z.name, cat: '无人车避让约束', lng: z.lng, lat: z.lat, poly: z.poly, note: z.note };
+        var pg = new AMap.Polygon({ path: z.poly, strokeColor: '#dc2626', strokeWeight: 2,
+          strokeStyle: 'dashed', fillColor: '#dc2626', fillOpacity: 0.12, bubble: true, zIndex: 15 });
+        pg.on('click', function () { onFeatureClick(AMap, zf, '避让区'); });
+        avoidEntries.push({ id: z.id, data: zf, overlay: pg });
+        var t = new AMap.Text({ text: z.name, position: [z.lng, z.lat], anchor: 'center', bubble: true, zIndex: 56,
+          style: { 'background-color': 'rgba(254,242,242,.94)', 'border': '1px dashed #dc2626',
+            'border-radius': '4px', 'color': '#991b1b', 'font-size': '11px', 'padding': '1px 5px', 'white-space': 'nowrap' } });
+        t.on('click', function () { onFeatureClick(AMap, zf, '避让区'); });
+        avoidEntries.push({ id: z.id + ':label', data: zf, overlay: t });
+      });
+      layers.avoid = createMapOverlayLayer({ map: map, entries: avoidEntries,
+        expectedCount: avoidEntries.length,
+        onChange: function (c) { setCount('avoid', c); noteVisible('avoid', avoidEntries, c); dropHiddenSelection(); } });
+      var ugvEntries = [];
+      D.ugvLines.forEach(function (ln) {
+        var lf = { id: ln.id, name: ln.name, cat: '无人车路线', lng: ln.polyline[0][0], lat: ln.polyline[0][1],
+          note: ln.note + ' 停靠：' + ln.stops.join('、') + '。主干全长约' + ln.dist_m + '米。' };
+        var pl = new AMap.Polyline({ path: ln.polyline, strokeColor: '#7c3aed', strokeWeight: 6,
+          strokeOpacity: 0.75, strokeStyle: 'solid', bubble: true, zIndex: 70,
+          showDir: true, lineJoin: 'round', lineCap: 'round' });
+        pl.on('click', function () { onFeatureClick(AMap, lf, '无人车路线'); });
+        ugvEntries.push({ id: ln.id, data: lf, overlay: pl });
+      });
+      var lp = D.loadPort;
+      ugvEntries.push({ id: lp.id, data: lp, overlay: markerOverlay(AMap, lp, '#7c3aed', 'sch', '示意点位') });
+      layers.ugv = createMapOverlayLayer({ map: map, entries: ugvEntries,
+        expectedCount: ugvEntries.length,
+        onChange: function (c) { setCount('ugv', c); noteVisible('ugv', ugvEntries, c); dropHiddenSelection(); } });
+
+      // ---------- 控件绑定 ----------
+      var toggleMap = { 'tg-campus': 'campus', 'tg-measured': 'measured', 'tg-dorms': 'dorms',
+        'tg-planned': 'planned', 'tg-othersch': 'othersch', 'tg-gates': 'gates',
+        'tg-station': 'station', 'tg-roads': 'roads', 'tg-roadssch': 'roadssch',
+        'tg-avoid': 'avoid', 'tg-ugv': 'ugv', 'tg-external': 'external' };
+      Object.keys(toggleMap).forEach(function (tid) {
+        var el = document.getElementById(tid);
+        el.addEventListener('change', function () {
+          layers[toggleMap[tid]].setVisible(el.checked);
+          el.setAttribute('aria-checked', String(el.checked));
+        });
+      });
+      var flt = document.getElementById('flt-measured-only');
+      function applyFilter() {
+        var only = flt.checked;
+        flt.setAttribute('aria-checked', String(only));
+        layerFilters.dorms = function () { return !only; };
+        layerFilters.planned = function () { return !only; };
+        layerFilters.othersch = function () { return !only; };
+        layerFilters.gates = function () { return !only; };
+        layerFilters.station = function () { return true; };
+        layerFilters.roads = function () { return true; };
+        layerFilters.roadssch = function () { return !only; };
+        layerFilters.avoid = function () { return true; };
+        layerFilters.ugv = function () { return true; };
+        layers.roads.setFilter(layerFilters.roads);
+        layers.roadssch.setFilter(layerFilters.roadssch);
+        layers.avoid.setFilter(layerFilters.avoid);
+        layers.ugv.setFilter(layerFilters.ugv);
+        layers.dorms.setFilter(layerFilters.dorms);
+        layers.planned.setFilter(layerFilters.planned);
+        layers.othersch.setFilter(layerFilters.othersch);
+        layers.gates.setFilter(layerFilters.gates);
+        layers.station.setFilter(layerFilters.station);
+      }
+      flt.addEventListener('change', applyFilter);
+
+      document.getElementById('reset-all').addEventListener('click', function () {
+        flt.checked = false; flt.setAttribute('aria-checked', 'false');
+        layerFilters = {};
+        Object.keys(toggleMap).forEach(function (tid) {
+          var el = document.getElementById(tid);
+          el.checked = true; el.setAttribute('aria-checked', 'true');
+        });
+        Object.keys(layers).forEach(function (k) { layers[k].reset(); });
+        clearSelection();
+        map.setZoomAndCenter(16.6, D.campus.center);
+        map.setPitch(0); map.setRotation(0);
+      });
+
+      // 汇总区收起/展开
+      var summary = document.getElementById('map-summary');
+      var stoggle = document.getElementById('summary-toggle');
+      stoggle.addEventListener('click', function () {
+        var open = stoggle.getAttribute('aria-expanded') === 'true';
+        stoggle.setAttribute('aria-expanded', String(!open));
+        stoggle.textContent = open ? '展开汇总区' : '收起汇总区';
+        summary.hidden = open;
+        if (map && map.resize) map.resize();
+      });
+
+      // 结果卡联动
+      document.getElementById('res-station').addEventListener('click', function () {
+        if (!layers.station.stats().enabled) return;
+        map.setZoomAndCenter(17.5, [st.lng, st.lat]);
+        onFeatureClick(AMap, st, '官方POI');
+      });
+      document.getElementById('res-dorms').addEventListener('click', function () {
+        if (!layers.dorms.stats().enabled) return;
+        map.setZoomAndCenter(16.9, [116.17980, 39.74080]);
+      });
+
+      // 驿站 KPI 与宿舍距离清单（同一数据源派生）
+      document.getElementById('station-kpis').textContent =
+        '官方POI·营业时间' + st.hours + ' · 距北门约' + D.stats.northGateDist +
+        '米 · 现状6幢直线' + D.stats.minDormDist + '–' + D.stats.maxDormDist +
+        '米 · 规划4幢最远约' + D.stats.maxPlanDist + '米（点击定位）';
+      (function () {
+        var ne = D.dormDists.filter(function (x) { return x.group === 'ne'; });
+        var nw = D.dormDists.filter(function (x) { return x.group === 'nw'; });
+        function fmt(list) {
+          return list.map(function (x) { return x.name + ' ' + x.dist_m + 'm'; }).join('、');
+        }
+        document.getElementById('dorm-dist-list').textContent =
+          '东北角本科组团：' + fmt(ne) + '；西北角研宿组团：' + fmt(nw) +
+          '。直线距离；楼位按总平面图相对关系示意，非实测楼距（点击概览宿舍区）。';
+      })();
+
+      // 路线卡联动
+      document.getElementById('res-ugv-routes').addEventListener('click', function () {
+        if (!layers.ugv.stats().enabled) return;
+        map.setZoomAndCenter(17.2, [116.17980, 39.74120]);
+      });
+      document.getElementById('res-west-check').addEventListener('click', function () {
+        if (!layers.roads.stats().enabled) return;
+        map.setZoomAndCenter(17.8, [116.17880, 39.74168]);
+      });
+
+      // 矩阵/闭环/配置表简报
+      (function () {
+        var R = D.ride, M = R.matrix, P = R.matrix_points;
+        var idx = {}; P.forEach(function (n, i) { idx[n] = i; });
+        function cell(a, b) { var c = M[idx[a]][idx[b]]; return c.d + 'm/' + c.t + 'min' + (c.speed === 30 ? '·步行优先' : ''); }
+        document.getElementById('matrix-brief').innerHTML =
+          '【本轮重测确认·步行模式路网折线】关键对：装载口→1#研 ' + cell('驿站装载口', '1#研') + '；装载口→2#研 ' + cell('驿站装载口', '2#研') +
+          '；装载口→1#本科 ' + cell('驿站装载口', '1#本科') + '；装载口→2#本科 ' + cell('驿站装载口', '2#本科') +
+          '；装载口→4#本科 ' + cell('驿站装载口', '4#本科') + '；1#研↔2#研 ' + cell('1#研', '2#研') +
+          '；3#↔4#本科 ' + cell('3#本科', '4#本科') +
+          '。全21对见数据；里程=步行模式路网折线实测，耗时=÷60m/min（组团内30m/min步行优先）。' +
+          '重测判定：223/193米复测一致，本矩阵正确；旧直线口径 <s>177–217米（本科）/82–124米（研宿）</s> 为驿站原点至楼栋示意中心直线距离，非路网步行，楼栋路网距离以本矩阵重测值为准（本科193–267米、研宿84–163米）。';
+        var L = R.loops;
+        document.getElementById('loops-brief').innerHTML =
+          '【本轮重测确认·步行模式路网折线】西线闭环 正序' + L.west_f.dist_m + 'm/' + L.west_f.t_mixed + 'min，逆序' + L.west_r.dist_m + 'm/' + L.west_r.t_mixed + 'min（等距等时）；' +
+          '闭环闭合验证：84(去1#研)＋78(1#→2#研)＋163(2#研返程实测)＝325米，返程与去程同路同距（双向实测），循环44.7分钟不变；' +
+          '东线闭环 正序' + L.east_f.dist_m + 'm/' + L.east_f.t_mixed + 'min，逆序' + L.east_r.dist_m + 'm/' + L.east_r.t_mixed + 'min（等距等时）；' +
+          '东线分项（重测）：223(装载口→1#本科)＋29＋45＋44(楼间步行优先)＋267(4#本科返程实测)＝608米，循环80.1分钟不变。' +
+          '实测段来自路网折线，示意段（入楼尾段）推定未计入闭环里程。旧直线口径值 <s>82/124/177/179/193/217米</s> 保留追溯，不再作为路网距离使用。';
+        var T = D.loadflow.config_table;
+        document.getElementById('config-brief').textContent =
+          T.map(function (r) {
+            return r.daily + '件日：高峰' + r.peak + '件，纯柜台需' + r.counters_only + '窗 或 自助' +
+              r.mix_self70.self_lanes + '道+柜台' + r.mix_self70.counters + '窗';
+          }).join('；') +
+          '。当前4500件日推荐：3自助道+5-6柜台+2台R5(40格口)；活动期10000件日推荐：8自助道+12柜台＋临时自提点/延长取件时段。2台R5固定分流120件已计入。';
+      })();
+
+      // 排班/成本/边际/弹性简报
+      (function () {
+        var S = D.schedcost;
+        document.getElementById('schedule-brief').textContent =
+          '西线车全天' + S.schedule.west.trips_total + '趟（午峰2+晚峰2+平峰' + (S.schedule.west.trips_total - 4) + '），末趟回仓' + S.schedule.west.last_return + '（余量' + S.schedule.west.buffer_min + '分钟）；' +
+          '东线车全天' + S.schedule.east.trips_total + '趟（午峰1+晚峰1+平峰' + (S.schedule.east.trips_total - 2) + '），末趟回仓' + S.schedule.east.last_return + '（余量' + S.schedule.east.buffer_min + '分钟）。' +
+          S.schedule.charging + ' 平峰驻点缩至8分钟/站（假设）。';
+        document.getElementById('cost-brief').textContent =
+          '车方案：2台×4200+安全员2名兼职×4500元/月=9000元，合计17400元/月，全天分流约' + S.cost.ugv.parcels_day + '件/日（装载率85%假设），车辆部分单件约' + S.cost.ugv.unit_yuan + '元；' +
+          '人工方案：4人×6800=27200元/月，约' + S.cost.labor.parcels_day + '件/日（150件/人日假设），单件约' + S.cost.labor.unit_yuan + '元。' +
+          '用户基准口径0.16 vs 0.31元/件为满负荷理想值；两口径均不含两端装卸。安全员口径与弹性表一致（月30天）。';
+        document.getElementById('marginal-brief').textContent = S.marginal.verdict +
+          ' 假设：自助道1000元/月/条＝造价2.5万/条按3年折旧约694元＋运维306元，12秒/件；第3台车按80格口上限、午高峰西线轮转加2趟。';
+        document.getElementById('elastic-brief').textContent =
+          S.elastic.rows.map(function (r) {
+            return r.daily + '件日：' + r.lanes + '自助道+' + r.counters + '柜台+2车，月成本' + (r.monthly_yuan / 10000).toFixed(2) + '万元（综合单件' + r.unit_yuan + '元）' + (r.note ? '【' + r.note + '】' : '');
+          }).join('；') +
+          '。成本假设：自助道1000元/月/条＝造价2.5万/条按3年折旧约694元＋运维306元；柜台6800元/月/窗；车4200元/月/台；安全员2名兼职×4500元/月＝9000元/月，与车辆部分口径一致（已含于17400元，不重复计入）。' +
+          '月总成本＝17400＋自助道N×1000＋柜台M×6800；综合单件分母＝该档日均件量×30天。口径区分：0.55元为车辆部分单件成本，本表为含自助道柜台的全配置综合单件成本，两者口径不同。';
+      })();
+
+      // 单车方案简报（single_car_model 计算产物派生）
+      (function () {
+        var C = D.singlecar, A = C.peak_struct.A_serial, B = C.peak_struct.B_alt;
+        document.getElementById('single-struct-brief').textContent =
+          'A串跑（西2站+东4站连跑）：闭环' + A.dist_m + '米、循环' + A.roundtrip_min + '分钟＞90分钟窗口，整数趟0趟（连续口径0.78趟≈31件），跨区空驶2#研→1#本科326米/5.4分钟（实测矩阵）——高峰不可行；' +
+          'B交替跑（研宿优先）：西1趟+东1趟=124.8分钟同样超窗，90分钟内最优退化为纯西线2趟（89.4分钟），分流80件全投研宿（覆盖研宿高峰6.5%、本科0%），东线1趟移至13:00平峰。回仓段2#研→装载口163米实测已含于循环。';
+        document.getElementById('single-cut-brief').textContent = C.cut.verdict;
+        var CS = C.cost_single;
+        document.getElementById('single-cost-brief').textContent =
+          '1人管1车：8700元/月，装载率85%单件' + CS.guard_1v1_fill85.unit + '元、70%时' + CS.guard_1v1_fill70.unit + '元；' +
+          '1人管2车折算（需政策许可）：6450元/月，85%单件' + CS.guard_1v2_fill85.unit + '元、70%时' + CS.guard_1v2_fill70.unit + '元。' +
+          '对比2车方案17400元/月、0.55元/件。趟次31→16后平峰趟占比升高、不满载概率增大，装载率70%档为保守口径；两端装卸未计。';
+        document.getElementById('single-vs-brief').textContent =
+          '【四行对比·安全员两档口径：1v1＝1人管1车4500元/月，1v2＝1人管2车折算2250元/月/车（需政策许可）】 ' +
+          C.compare.rows.map(function (r) {
+            return r.metric + '：1台(1v1)' + r.single_1v1 + '/(1v2)' + r.single_1v2 + '，2台' + r.double;
+          }).join('；') + '。结论：合同下限1台为保底、2台为推荐、先1台试点2周再补第2台。' +
+          '分流口径注：120件（研80＋本40）为高峰趟次满载口径；按85%装载率折算约102件、占比3–7%。' +
+          '口径区分注：0.55元为车辆部分单件成本，弹性表为含自助道柜台的全配置综合单件成本，两者口径不同。' +
+          '安全员配比发现：若政策允许1人管2车，2台方案月成本降至12900元（2×4200+1×4500）、单件约0.41元（12900÷1054件/日÷30天≈0.408，实算核实），优于现2名兼职方案17400元/0.55元。' +
+          C.compare.grade_check;
+      })();
+
+      // 选中要素被隐藏时清理：按各图层实际可见 ID 集合判断
+      function dropHiddenSelection() {
+        if (!selectedId) return;
+        var base = selectedId.replace(/:label$/, '');
+        var still = Object.keys(visibleSets).some(function (k) {
+          return visibleSets[k].has(base) || visibleSets[k].has(selectedId);
+        });
+        if (!still) clearSelection();
+      }
+
+      return baseReady;
+    })
+    .then(function () {
+      if (disposed || startup.isFailed()) return;
+      startup.ready('地图就绪：校区AOI与全部业务图层已挂载。驿站为官方POI（蓝色实块）；黄虚线为总平图校准示意楼位，绿虚线为规划楼栋。');
+    })
+    .catch(function (err) { startup.fail(err); });
+
+  window.addEventListener('pagehide', function () {
+    disposed = true;
+    clearTimeout(overlayClickTimer);
+    Object.keys(layers).forEach(function (k) { try { layers[k].dispose(); } catch (e) {} });
+    if (map) {
+      MapTools.unbind(map);
+      HTMLTheme.unbindMap(map);
+      map.destroy();
+      map = null;
+    }
+    startup.dispose();
+  });
+})();
+</script>
+</body>
+</html>
